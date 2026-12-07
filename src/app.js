@@ -23,7 +23,7 @@ let key = params.get("scenario");
 if (!SCENARIOS[key]) key = "normal";
 let scale = SPEEDS.includes(+params.get("speed")) ? +params.get("speed") : 8;
 setLang(LANGS.includes(params.get("lang")) ? params.get("lang") : "en");
-const syncUrl = () => history.replaceState(null, "", `?scenario=${key}&speed=${scale}&lang=${getLang()}`);
+const syncUrl = () => history.replaceState(null, "", `?scenario=${key}&speed=${scale}&lang=${getLang()}${location.hash}`);
 const syncSpeed = () => document.querySelectorAll("#speeds button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.s === scale)));
 document.querySelectorAll("#speeds button").forEach((b) => b.addEventListener("click", () => { scale = +b.dataset.s; syncSpeed(); syncUrl(); }));
 syncSpeed();
@@ -55,6 +55,50 @@ function relabel() {
   renderLog();
   renderMatch();
   if (mon) render();
+}
+
+// Tabs: #hardware (or #hardware:section) opens the guide, anything else the dashboard.
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+tabs.forEach((tb, i) => {
+  tb.addEventListener("click", () => { location.hash = tb.dataset.tab === "hardware" ? "hardware" : "dashboard"; });
+  tb.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    next.focus(); next.click();
+  });
+});
+function route() {
+  const [name, section] = location.hash.slice(1).split(":");
+  const tab = name === "hardware" ? "hardware" : "dashboard";
+  for (const tb of tabs) {
+    const on = tb.dataset.tab === tab;
+    tb.setAttribute("aria-selected", String(on));
+    tb.tabIndex = on ? 0 : -1;
+    document.getElementById(tb.getAttribute("aria-controls")).hidden = !on;
+  }
+  document.body.dataset.tab = tab;
+  if (tab === "hardware") loadGuide().then(() => document.getElementById(section || "")?.scrollIntoView());
+}
+addEventListener("hashchange", route);
+
+// The guide is docs/CONCEPT.md itself, rendered on first open, so the page and GitHub never disagree.
+let guide;
+function loadGuide() {
+  guide ??= Promise.all([
+    import("../vendor/marked/marked.esm.js"),
+    fetch("docs/CONCEPT.md").then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }),
+  ]).then(([{ marked }, md]) => {
+    const doc = $("#guide");
+    doc.innerHTML = marked.parse(md);
+    const toc = [...doc.querySelectorAll("h2")].map((h) => {
+      h.id = h.textContent.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      return `<a href="#hardware:${h.id}">${h.textContent}</a>`;
+    });
+    $("#toc").innerHTML = toc.join("");
+    doc.querySelectorAll("table").forEach((tb) => tb.outerHTML = `<div class="table-wrap">${tb.outerHTML}</div>`);
+  }).catch(() => { guide = null; $("#guide").innerHTML = `<p>${t("guide.error")}</p>`; });
+  return guide ?? Promise.resolve();
 }
 
 $("#replay").addEventListener("click", () => start(key));
@@ -271,4 +315,5 @@ function tick(dt) {
 
 start(key);
 relabel();
+route();
 loop = HL.register(document.querySelector("main"), tick);

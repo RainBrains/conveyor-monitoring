@@ -31,7 +31,10 @@ const STR = {
     "res.missing": "Did not exit", "res.unconfirmed": "Not confirmed", "res.tooLong": "Too long", "res.overtime": "Over time",
     "sig.title": "Signals", "sig.hint": "Raw sensor bits over the last 60 s. The thin dips are drilled holes; the logic ignores any gap under 12 mm.",
     "sig.alt": "Signal trace for sensor 1, sensor 2 and belt speed", "sig.speed": "Speed",
-    "foot": "How the measuring and matching work, and what to confirm before buying sensors: <a href=\"https://github.com/RainBrains/conveyor-monitoring/blob/main/docs/CONCEPT.md\">concept and maths</a>.",
+    "foot": "How the measuring and matching work, the parts list, wiring and commissioning tests: <a href=\"#hardware\">hardware and logic guide</a>.",
+    "tab.list": "Pages", "tab.dashboard": "Dashboard", "tab.hardware": "Hardware and logic",
+    "guide.note": "", "guide.toc": "On this page", "guide.loading": "Loading the guide…",
+    "guide.error": "The guide could not be loaded here. <a href=\"https://github.com/RainBrains/conveyor-monitoring/blob/main/docs/CONCEPT.md\">Open it on GitHub</a>.",
 
     "scn.normal": "Normal cycle", "scn.normal.note": "Four boards in, four boards out, all lengths agree.",
     "scn.stuck": "Board does not exit", "scn.stuck.note": "PCB 127120 stops inside the chamber.",
@@ -95,7 +98,10 @@ const STR = {
     "res.missing": "ไม่ออกจากห้อง", "res.unconfirmed": "ยืนยันไม่ได้", "res.tooLong": "ยาวเกิน", "res.overtime": "เกินเวลา",
     "sig.title": "สัญญาณ", "sig.hint": "สัญญาณดิบจากเซนเซอร์ในช่วง 60 วินาทีล่าสุด เส้นยุบแคบ ๆ คือรูเจาะ ระบบจะไม่นับช่องว่างที่สั้นกว่า 12 มม.",
     "sig.alt": "กราฟสัญญาณของเซนเซอร์ 1 เซนเซอร์ 2 และความเร็วสายพาน", "sig.speed": "ความเร็ว",
-    "foot": "หลักการวัดและการจับคู่แผ่น และสิ่งที่ต้องยืนยันก่อนจัดซื้อเซนเซอร์: <a href=\"https://github.com/RainBrains/conveyor-monitoring/blob/main/docs/CONCEPT.md\">แนวคิดและการคำนวณ</a>",
+    "foot": "หลักการวัดและการจับคู่แผ่น รายการอุปกรณ์ การเดินสาย และการทดสอบก่อนใช้งานจริง: <a href=\"#hardware\">คู่มือฮาร์ดแวร์และหลักการทำงาน</a>",
+    "tab.list": "หน้า", "tab.dashboard": "แดชบอร์ด", "tab.hardware": "ฮาร์ดแวร์และหลักการทำงาน",
+    "guide.note": "คู่มือทางเทคนิคนี้มีเฉพาะภาษาอังกฤษ เนื่องจากอ้างอิงเอกสารข้อมูลจำเพาะของอุปกรณ์ที่เป็นภาษาอังกฤษ", "guide.toc": "ในหน้านี้", "guide.loading": "กำลังโหลดคู่มือ…",
+    "guide.error": "ไม่สามารถโหลดคู่มือในหน้านี้ได้ <a href=\"https://github.com/RainBrains/conveyor-monitoring/blob/main/docs/CONCEPT.md\">เปิดบนเว็บไซต์ต้นทาง</a>",
 
     "scn.normal": "รอบการทำงานปกติ", "scn.normal.note": "แผ่นวงจรเข้า 4 แผ่น ออก 4 แผ่น ความยาวตรงกันทั้งหมด",
     "scn.stuck": "แผ่นไม่ออกจากห้อง", "scn.stuck.note": "แผ่นที่ 127120 ค้างอยู่ในห้อง",

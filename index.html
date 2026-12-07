@@ -38,17 +38,22 @@
     <header class="top">
       <div>
         <h1 data-i18n="h1">Conveyor monitoring</h1>
-        <p class="sub"><span data-i18n="sub.line">Line 3, Chamber 1</span><span><span class="note-label" data-i18n="sub.scenario">Scenario:</span> <span id="scenario-note"></span></span></p>
+        <p class="sub"><span data-i18n="sub.line">Line 3, Chamber 1</span><span class="dash-only"><span class="note-label" data-i18n="sub.scenario">Scenario:</span> <span id="scenario-note"></span></span></p>
       </div>
       <div class="top-right">
         <div class="lang" role="group" aria-label="Language" data-i18n-aria="lang" id="lang">
           <button type="button" data-l="en" lang="en">EN</button>
           <button type="button" data-l="th" lang="th">ไทย</button>
         </div>
-        <span class="status" id="status" data-state="running">Running</span>
+        <span class="status dash-only" id="status" data-state="running">Running</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Pages" data-i18n-aria="tab.list">
+        <button type="button" role="tab" id="tab-dashboard" aria-controls="panel-dashboard" data-tab="dashboard" data-i18n="tab.dashboard">Dashboard</button>
+        <button type="button" role="tab" id="tab-hardware" aria-controls="panel-hardware" data-tab="hardware" data-i18n="tab.hardware">Hardware and logic</button>
       </div>
     </header>
 
+    <div class="panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
     <section class="alerts" id="alerts" aria-live="assertive" aria-label="Flags" data-i18n-aria="flags"></section>
 
     <section class="card scene-card" aria-labelledby="scene-title">
@@ -102,7 +107,17 @@
       </div>
     </section>
 
-    <footer class="foot">
+    </div>
+
+    <div class="panel" id="panel-hardware" role="tabpanel" aria-labelledby="tab-hardware" hidden>
+      <p class="guide-note" data-i18n="guide.note"></p>
+      <div class="guide-wrap">
+        <nav class="toc" id="toc" aria-label="On this page" data-i18n-aria="guide.toc"></nav>
+        <article class="card doc" id="guide"><p class="hint" data-i18n="guide.loading">Loading the guide…</p></article>
+      </div>
+    </div>
+
+    <footer class="foot dash-only">
       <p data-i18n-html="foot">How the measuring and matching work, and what to confirm before buying sensors: <a href="https://github.com/RainBrains/conveyor-monitoring/blob/main/docs/CONCEPT.md">concept and maths</a>.</p>
     </footer>
   </main>
