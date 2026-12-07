@@ -32,6 +32,18 @@ Or deploy the folder as-is to Vercel or any static host.
 
 Open a scenario directly with `?scenario=normal`, `stuck`, `skew`, `touch`, `stop`, `slow`, `encoder` or `blocked`, and set the playback speed with `&speed=1`, `2`, `4` or `8` (1 is real time, 3 m/min). Add `&lang=th` for Thai; the EN / ไทย switch at the top right does the same.
 
+## Sample logs and replay
+
+`samples/*.jsonl` are the simulator's signals as controller messages (format in
+`docs/CONCEPT.md`, section 2.3), one file per scenario. Regenerate them with
+`node tools/make-samples.mjs`. Run any log, or one recorded from a real
+controller, through the logic:
+
+```
+node tools/replay.mjs samples/normal.jsonl
+node tools/replay.mjs samples/slow.jsonl --set maxDwellS=28
+```
+
 ## Tests
 
 ```

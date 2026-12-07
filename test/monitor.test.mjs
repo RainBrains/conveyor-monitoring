@@ -1,7 +1,9 @@
 // Run with: node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createMonitor, DEFAULTS } from "../src/monitor.js";
+import { replay } from "../tools/replay.mjs";
 
 const S1 = 720, S2 = S1 + DEFAULTS.sensorGapMm;
 
@@ -100,4 +102,24 @@ test("two boards touching read as one board too long, and entry is flagged", () 
   assert.ok(types(ev).includes("entry-blocked"));
   assert.ok(ev.find((e) => e.type === "entered").board.tooLong);
   assert.ok(!types(ev).includes("exit-blocked"), "the long board must not be blamed on sensor 2");
+});
+
+// The sample logs in samples/ are what the Downloads section offers; they must replay to the same results as the demo.
+const sample = (k) => readFileSync(new URL(`../samples/${k}.jsonl`, import.meta.url), "utf8");
+test("the normal sample log replays to four clean boards", () => {
+  const { events, warnings } = replay(sample("normal"));
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(events.filter((e) => e.type === "clean").map((e) => e.board.id), [127118, 127119, 127120, 127121]);
+});
+
+test("the stuck sample log flags PCB 127120 as did not exit", () => {
+  const { events } = replay(sample("stuck"));
+  const m = events.find((e) => e.type === "missing");
+  assert.equal(m.board.id, 127120);
+  assert.equal(m.board.status, "missing");
+});
+
+test("replay warns about a lost message and a bad line", () => {
+  const { warnings } = replay('{"seq":0,"t":0,"type":"beat","count":0}\n{"seq":2,"t":0.1,"type":"beat","count":5}\nnot json');
+  assert.equal(warnings.length, 2);
 });

@@ -97,6 +97,12 @@ function loadGuide() {
     });
     $("#toc").innerHTML = toc.join("");
     doc.querySelectorAll("table").forEach((tb) => tb.outerHTML = `<div class="table-wrap">${tb.outerHTML}</div>`);
+    // Files on this site download; outside links (GitHub, datasheets) open in a new tab.
+    doc.querySelectorAll("a[href]").forEach((a) => {
+      if (a.getAttribute("href").startsWith("#")) return;
+      if (a.host === location.host) a.setAttribute("download", "");
+      else { a.target = "_blank"; a.rel = "noopener"; }
+    });
   }).catch(() => { guide = null; $("#guide").innerHTML = `<p>${t("guide.error")}</p>`; });
   return guide ?? Promise.resolve();
 }
