@@ -7,7 +7,7 @@ sample data, using the same logic that will later read the real sensors.
 - `src/monitor.js`: the real logic. Takes `{ t, s1, s2, count }` readings and
   returns events (board entered, clean, did not exit, size mismatch, line
   stopped). Keep this when real sensors arrive.
-- `src/sim.js`: the sample data. A simulated belt with four boards per run.
+- `src/sim.js`: the sample data. A simulated belt with four boards per run and eight scenarios.
   Delete once real readings arrive.
 - `src/scene.js`: the isometric conveyor drawing, on the Hairline kernel
   (`vendor/hairline`, MIT, by Lucas Marques, unchanged).
@@ -26,7 +26,7 @@ python3 -m http.server 8000
 
 Or deploy the folder as-is to Vercel or any static host.
 
-Open a scenario directly with `?scenario=normal`, `stuck`, `skew` or `stop`, and set the playback speed with `&speed=1`, `2`, `4` or `8` (1 is real time, 3 m/min).
+Open a scenario directly with `?scenario=normal`, `stuck`, `skew`, `touch`, `stop`, `slow`, `encoder` or `blocked`, and set the playback speed with `&speed=1`, `2`, `4` or `8` (1 is real time, 3 m/min).
 
 ## Tests
 

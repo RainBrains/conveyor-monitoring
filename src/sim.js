@@ -28,17 +28,26 @@ const MIX = [
   { len: 406, w: 305, holes: [90, 260] },
 ];
 
+// group: "board" for faults with one board, "line" for faults with the conveyor or its sensors.
+// monitor: settings for this run's chamber, passed to createMonitor.
 export const SCENARIOS = {
-  normal: { label: "Normal cycle", note: "Four boards in, four boards out, all lengths agree." },
-  stuck: { label: "Board does not exit", note: "PCB 127120 stops inside the chamber.", fault: { stuckAt: 1500 }, boards: 3 },
-  skew: { label: "Size mismatch", note: "PCB 127120 turns on the rollers and leaves longer than it entered.", fault: { skewAt: 1300, deg: 6 } },
-  stop: { label: "Line stop", note: "The belt stops with PCB 127120 inside, then restarts. No false alarm.", stop: { atTravel: 3200, forS: 16 } },
+  normal: { group: "board", label: "Normal cycle", note: "Four boards in, four boards out, all lengths agree." },
+  stuck: { group: "board", label: "Board does not exit", note: "PCB 127120 stops inside the chamber.", fault: { stuckAt: 1500 }, boards: 3 },
+  skew: { group: "board", label: "Size mismatch", note: "PCB 127120 turns on the rollers and leaves longer than it entered.", fault: { skewAt: 1300, deg: 6 } },
+  touch: { group: "board", label: "Boards touching", note: "PCB 127120 is loaded with no gap behind 127119, so sensor 1 sees one long board.", touch: 2 },
+  stop: { group: "line", label: "Line stop", note: "The belt stops with PCB 127120 inside, then restarts. No false alarm.", stop: { atTravel: 3200, forS: 16 } },
+  slow: {
+    group: "line", label: "Speed drop", note: "The belt sags to 1.8 m/min for 40 s. This chamber is set as a timed process: 25.6 s between the beams, 28 s limit.",
+    slow: { atTravel: 1800, forS: 40, to: 30 }, monitor: { maxDwellS: 28 },
+  },
+  encoder: { group: "line", label: "Encoder fault", note: "The encoder stops sending pulses while the belt keeps running.", encoderDeadAt: 2350 },
+  blocked: { group: "line", label: "Sensor blocked", note: "Dust covers sensor 2's lens while PCB 127119 is passing it.", lensAt: 2800 },
 };
 
 export function createSim(key) {
   const sc = SCENARIOS[key];
   const boards = [], total = sc.boards ?? MIX.length;
-  let t = 0, travel = 0, speed = SPEED, spawned = 0, stopUntil = null;
+  let t = 0, travel = 0, enc = 0, speed = SPEED, spawned = 0, stopUntil = null, slowUntil = null;
 
   function covers(b, x) {
     const half = (b.len * Math.cos(b.ang) + b.w * Math.sin(b.ang)) / 2;
@@ -50,13 +59,17 @@ export function createSim(key) {
   function step(dt) {
     t += dt;
     if (sc.stop && stopUntil === null && travel >= sc.stop.atTravel) stopUntil = t + sc.stop.forS;
-    const target = stopUntil !== null && t < stopUntil ? 0 : SPEED;
+    if (sc.slow && slowUntil === null && travel >= sc.slow.atTravel) slowUntil = t + sc.slow.forS;
+    const target = stopUntil !== null && t < stopUntil ? 0 : slowUntil !== null && t < slowUntil ? sc.slow.to : SPEED;
     const a = 60 * dt; // mm/s², so stops and starts ramp like a real drive
     speed += Math.max(-a, Math.min(a, target - speed));
     const d = speed * dt;
     travel += d;
+    if (!(sc.encoderDeadAt && travel >= sc.encoderDeadAt)) enc += d; // the encoder's own view of the belt
 
-    if (spawned < total && travel >= spawned * SPACING) {
+    const prev = boards.at(-1);
+    const due = spawned === sc.touch ? prev && prev.lead - prev.len >= MIX[spawned].len + 10 : travel >= spawned * SPACING;
+    if (spawned < total && due) {
       const m = MIX[spawned];
       boards.push({ ...m, id: DEFAULTS.firstId + spawned, lead: m.len + 10, ang: 0, stuck: false });
       spawned++;
@@ -77,8 +90,8 @@ export function createSim(key) {
   const signals = () => ({
     t,
     s1: boards.some((b) => covers(b, LAYOUT.s1X)),
-    s2: boards.some((b) => covers(b, LAYOUT.s2X)),
-    count: Math.floor(travel / DEFAULTS.mmPerCount),
+    s2: boards.some((b) => covers(b, LAYOUT.s2X)) || (!!sc.lensAt && travel >= sc.lensAt),
+    count: Math.floor(enc / DEFAULTS.mmPerCount),
   });
 
   // Done once every board is loaded and nothing is left moving on the belt.

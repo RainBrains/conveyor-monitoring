@@ -7,10 +7,10 @@ const S1 = 720, S2 = S1 + DEFAULTS.sensorGapMm;
 
 // Drives the monitor with a belt that moves 0.1 mm per step. Each board is
 // { lead, len, holes?, stopAt?, lenAfter? }; positions are mm along the belt.
-function run(boards, { mm = 6000, pauseAt = null, pauseSteps = 0 } = {}) {
-  const m = createMonitor();
+function run(boards, { mm = 6000, pauseAt = null, pauseSteps = 0, step = 0.1, slowAt = null, encDeadAt = null, lensAt = null, opts = {} } = {}) {
+  const m = createMonitor(opts);
   const events = [];
-  let travel = 0, t = 0;
+  let travel = 0, enc = 0, t = 0;
   const blocked = (x) => boards.some((b) => {
     const len = b.lenAfter && b.lead > S1 + 600 ? b.lenAfter : b.len;
     if (x > b.lead || x < b.lead - len) return false;
@@ -19,12 +19,15 @@ function run(boards, { mm = 6000, pauseAt = null, pauseSteps = 0 } = {}) {
   for (let i = 0; travel < mm; i++) {
     const moving = !(pauseAt !== null && travel >= pauseAt && pauseSteps-- > 0);
     t += 0.002;
+    const d = slowAt !== null && travel >= slowAt ? step * 0.6 : step;
     if (moving) {
-      travel += 0.1;
-      for (const b of boards) if (!(b.stopAt && b.lead >= b.stopAt)) b.lead += 0.1;
+      travel += d;
+      if (encDeadAt === null || travel < encDeadAt) enc += d;
+      for (const b of boards) if (!(b.stopAt && b.lead >= b.stopAt)) b.lead += d;
     }
-    const count = Math.floor(travel / DEFAULTS.mmPerCount);
-    events.push(...m.update({ t, s1: blocked(S1), s2: blocked(S2), count }));
+    const count = Math.floor(enc / DEFAULTS.mmPerCount);
+    const s2 = blocked(S2) || (lensAt !== null && travel >= lensAt);
+    events.push(...m.update({ t, s1: blocked(S1), s2, count }));
   }
   return events;
 }
@@ -64,4 +67,37 @@ test("a stopped belt is reported but does not flag the board inside", () => {
 test("a board at beam 2 with nothing due is unexpected", () => {
   const ev = run([{ lead: S2 - 50, len: 300 }], { mm: 1000 });
   assert.ok(types(ev).includes("unexpected"));
+});
+
+test("a belt at 60% of set speed is flagged slow, and a timed chamber names the board that stayed too long", () => {
+  const ev = run([{ lead: 400, len: 508 }], { slowAt: 800, opts: { maxDwellS: 28 } });
+  assert.deepEqual(types(ev), ["entered", "slow", "clean", "overtime"]);
+  assert.ok(ev.find((e) => e.type === "overtime").board.dwellS > 40);
+});
+
+test("a pass-through chamber flags slow but never overtime", () => {
+  const ev = run([{ lead: 400, len: 508 }], { slowAt: 800 });
+  assert.deepEqual(types(ev), ["entered", "slow", "clean"]);
+});
+
+test("boards moving while the encoder count stands still is an encoder fault", () => {
+  const ev = run([{ lead: 400, len: 508 }, { lead: -900, len: 457 }], { encDeadAt: 1500 });
+  // Until a board crosses a beam, a dead encoder looks like a stop; the next sensor edge tells them apart.
+  assert.ok(types(ev).includes("encoder-fault"));
+  assert.ok(!types(ev).includes("clean"));
+  assert.ok(!types(ev).includes("unexpected"), "no false flags from a frozen count");
+});
+
+test("sensor 2 stuck blocked is flagged, and the board due there is unconfirmed, not missing", () => {
+  const ev = run([{ lead: 400, len: 508 }, { lead: -800, len: 457 }], { lensAt: 1900, mm: 7000 });
+  assert.ok(types(ev).includes("exit-blocked"));
+  const later = ev.filter((e) => e.type === "missing").map((e) => e.board.status);
+  assert.deepEqual(later, ["unconfirmed"]);
+});
+
+test("two boards touching read as one board too long, and entry is flagged", () => {
+  const ev = run([{ lead: 600, len: 457 }, { lead: 143, len: 508 }]);
+  assert.ok(types(ev).includes("entry-blocked"));
+  assert.ok(ev.find((e) => e.type === "entered").board.tooLong);
+  assert.ok(!types(ev).includes("exit-blocked"), "the long board must not be blamed on sensor 2");
 });

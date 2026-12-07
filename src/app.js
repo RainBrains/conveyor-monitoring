@@ -21,15 +21,21 @@ const syncUrl = () => history.replaceState(null, "", `?scenario=${key}&speed=${s
 const syncSpeed = () => document.querySelectorAll("#speeds button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.s === scale)));
 document.querySelectorAll("#speeds button").forEach((b) => b.addEventListener("click", () => { scale = +b.dataset.s; syncSpeed(); syncUrl(); }));
 syncSpeed();
-let sim, mon, running, finished, base, rows, flags, lastMatch, trace, loop;
+let sim, mon, running, finished, base, rows, flags, lastMatch, trace, loop, open;
 
 // Scenario buttons
 const group = $("#scenarios");
-for (const [k, s] of Object.entries(SCENARIOS)) {
-  const b = document.createElement("button");
-  b.type = "button"; b.className = "bar-btn"; b.dataset.k = k; b.textContent = s.label;
-  b.addEventListener("click", () => start(k));
-  group.appendChild(b);
+for (const [g, name] of [["board", "Board faults"], ["line", "Line faults"]]) {
+  const box = document.createElement("div");
+  box.className = "scn-group"; box.setAttribute("role", "group"); box.setAttribute("aria-label", name);
+  box.innerHTML = `<span class="scn-label" aria-hidden="true">${name}</span>`;
+  for (const [k, s] of Object.entries(SCENARIOS).filter(([, s]) => s.group === g)) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "bar-btn"; b.dataset.k = k; b.textContent = s.label;
+    b.addEventListener("click", () => start(k));
+    box.appendChild(b);
+  }
+  group.appendChild(box);
 }
 $("#replay").addEventListener("click", () => start(key));
 $("#pause").addEventListener("click", () => {
@@ -52,11 +58,11 @@ function start(k) {
   group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
   $("#scenario-note").textContent = `${SCENARIOS[k].label}. ${SCENARIOS[k].note}`;
   sim = createSim(k);
-  mon = createMonitor();
+  mon = createMonitor(SCENARIOS[k].monitor);
   running = true; finished = false; base = Date.now();
-  rows = new Map(); flags = []; lastMatch = null;
+  rows = new Map(); flags = []; lastMatch = null; open = {};
   trace = { s1: [[0, 0]], s2: [[0, 0]], speed: [] };
-  $("#log").innerHTML = '<tr class="empty"><td colspan="7">Boards appear here once they have passed sensor 1.</td></tr>';
+  $("#log").innerHTML = '<tr class="empty"><td colspan="8">Boards appear here once they have passed sensor 1.</td></tr>';
   renderFlags();
   $("#last-match").textContent = "No boards through yet.";
   syncPause();
@@ -66,9 +72,19 @@ function start(k) {
 const clock = (t) => new Date(base + t * 1000).toLocaleTimeString("en-GB", { hour12: false });
 
 function raise(kind, title, body, t) {
-  flags.unshift({ n: Math.random().toString(36).slice(2), kind, title, body, at: clock(t) });
+  const f = { kind, title, body, at: clock(t) };
+  flags.unshift(f);
+  renderFlags();
+  return f;
+}
+// A condition that clears on its own (speed back, pulses back) keeps its flag, with the time it cleared.
+function settle(kind, text, t) {
+  if (!open[kind]) return;
+  open[kind].body += ` ${text} at ${clock(t)}.`;
+  open[kind] = null;
   renderFlags();
 }
+const mmin = (mmS) => (mmS * 0.06).toFixed(2);
 
 function handle(e) {
   const b = e.board;
@@ -86,13 +102,39 @@ function handle(e) {
       break;
     case "missing":
       renderRow(b);
-      raise("missing", `PCB ${b.id} did not exit the chamber`,
+      if (b.status === "unconfirmed") raise("unconfirmed", `PCB ${b.id} not confirmed at the exit`,
+        "Sensor 2 is blocked, so this board could not be checked. It has probably left the chamber: confirm by hand.", e.t);
+      else raise("missing", `PCB ${b.id} did not exit the chamber`,
         `It should have reached sensor 2 after ${fmt1(DEFAULTS.sensorGapMm)} mm of belt travel. The belt has moved ${fmt1(DEFAULTS.sensorGapMm + b.overdueMm)} mm and sensor 2 has not seen it. The board is still inside or has fallen off the rollers.`, e.t);
+      break;
+    case "overtime":
+      renderRow(b);
+      raise("overtime", `PCB ${b.id} spent too long in the chamber`,
+        `${fmt1(b.dwellS)} s between the beams; the limit for this chamber is ${fmt1(mon.config.maxDwellS)} s. It may be over-processed: set it aside for checking.`, e.t);
+      break;
+    case "slow": {
+      const c = mon.config;
+      open.slow = raise("slow", "Conveyor running slow",
+        `The encoder reads ${mmin(e.speed)} m/min, under ${Math.round(c.slowRatio * 100)}% of the set ${mmin(c.setSpeedMmS)} m/min for more than ${c.slowAfterS} s. ` +
+        (c.maxDwellS != null ? `This chamber is a timed process, so boards inside now may go over the ${fmt1(c.maxDwellS)} s limit; they will be named as they leave.` : "Board lengths and matching are not affected."), e.t);
+      break;
+    }
+    case "speed-ok": settle("slow", `Back above ${mmin(mon.config.setSpeedMmS * mon.config.slowRatio)} m/min`, e.t); break;
+    case "encoder-fault":
+      e.boards.forEach((x) => renderRow(x));
+      open.encoder = raise("encoder", "Encoder fault: no pulses while boards are moving",
+        `Sensor ${e.sensor} changed while the encoder count had not moved for ${fmt1(e.quietS)} s, so the belt is running but not being counted. Check the encoder cable and coupling. Lengths and matching are paused until pulses return, and boards inside are marked not confirmed.`, e.t);
+      break;
+    case "encoder-ok": settle("encoder", "Pulses returned", e.t); break;
+    case "exit-blocked":
+      if (b) renderRow(b);
+      raise("exit", "Sensor 2 blocked for too long",
+        `Blocked for more than ${DEFAULTS.maxBoardMm} mm of belt travel, longer than any board. Clean or realign the sensor. Boards are not confirmed at the exit until it clears.`, e.t);
       break;
     case "unexpected":
       raise("unexpected", "Unexpected board at sensor 2", "Sensor 2 saw a board that no board at sensor 1 accounts for.", e.t); break;
     case "entry-blocked":
-      raise("entry", "Sensor 1 blocked too long", `Blocked for more than ${DEFAULTS.maxBoardMm} mm of travel: boards touching, or a jam at the entry.`, e.t); break;
+      raise("entry", "Sensor 1 blocked too long", `Blocked for more than ${DEFAULTS.maxBoardMm} mm of belt travel, longer than any board: two boards touching, or a jam at the entry. If two boards went in together, PCB numbers after this one are off by one.`, e.t); break;
   }
 }
 
@@ -110,7 +152,7 @@ function renderFlags() {
 
 const RESULT = {
   inside: ["In chamber", "wait"], exiting: ["Exiting", "wait"], clean: ["Clean", ""],
-  mismatch: ["Size mismatch", "bad"], missing: ["Did not exit", "bad"],
+  mismatch: ["Size mismatch", "bad"], missing: ["Did not exit", "bad"], unconfirmed: ["Not confirmed", "bad"],
 };
 function renderRow(b, isNew = false) {
   const log = $("#log");
@@ -118,16 +160,17 @@ function renderRow(b, isNew = false) {
   let tr = log.querySelector(`[data-id="${b.id}"]`);
   if (!tr) { tr = document.createElement("tr"); tr.dataset.id = b.id; log.prepend(tr); }
   tr.classList.toggle("new", isNew);
-  const [label, cls] = RESULT[b.status];
+  const [label, cls] = b.tooLong ? ["Too long", "bad"] : b.overtime && b.status === "clean" ? ["Over time", "bad"] : RESULT[b.status];
   const d = b.delta == null ? "" : `${b.delta > 0 ? "+" : ""}${fmt1(b.delta)} mm`;
   tr.innerHTML = `<td>${b.id}</td><td>${clock(b.tIn)}</td><td class="num">${fmt1(b.lenIn)} mm</td>` +
     `<td>${b.tOut ? clock(b.tOut) : ""}</td><td class="num">${b.lenOut ? fmt1(b.lenOut) + " mm" : ""}</td>` +
-    `<td class="num delta ${b.status === "mismatch" ? "bad" : ""}">${d}</td><td><span class="res ${cls}">${label}</span></td>`;
+    `<td class="num delta ${b.status === "mismatch" ? "bad" : ""}">${d}</td>` +
+    `<td class="num ${b.overtime ? "bad" : ""}">${b.dwellS ? fmt1(b.dwellS) + " s" : ""}</td><td><span class="res ${cls}">${label}</span></td>`;
 }
 
 function renderStatus() {
   const st = mon.state(), el = $("#status");
-  const s = flags.length ? ["fault", "Fault"] : finished ? ["complete", "Run complete"] : st.stopped ? ["stopped", "Line stopped"] : ["running", "Running"];
+  const s = flags.length ? ["fault", "Fault"] : finished ? ["complete", "Run complete"] : st.stopped ? ["stopped", "Line stopped"] : st.slow ? ["stopped", "Running slow"] : ["running", "Running"];
   el.dataset.state = s[0]; el.textContent = s[1];
 }
 
@@ -151,11 +194,11 @@ function render() {
   const lastIn = [...rows.values()].at(-1);
   readout("#r-s1", st.s1, st.s1 ? "Blocked" : "Clear",
     st.s1 ? `Measuring ${fmt1(st.measuringIn)} mm` : lastIn ? `PCB ${lastIn.id}: ${fmt1(lastIn.lenIn)} mm` : "Waiting for a board");
-  const mmin = st.speed * 0.06;
-  readout("#r-enc", false, `${mmin.toFixed(2)} m/min`, `${fmt1(st.speed)} mm/s · count ${st.count.toLocaleString("en-US")}`);
+  readout("#r-enc", st.encoderFault || st.slow, st.encoderFault ? "No pulses" : `${mmin(st.speed)} m/min`,
+    st.encoderFault ? `Count stuck at ${st.count.toLocaleString("en-US")}` : `${fmt1(st.speed)} mm/s · count ${st.count.toLocaleString("en-US")}`);
   const out = [...rows.values()].filter((b) => b.lenOut).sort((a, b) => a.tOut - b.tOut).at(-1);
   readout("#r-s2", st.s2, st.s2 ? "Blocked" : "Clear",
-    st.s2 ? `Measuring ${st.exiting ? `PCB ${st.exiting.id}, ` : ""}${fmt1(st.measuringOut)} mm` : out ? `PCB ${out.id}: ${fmt1(out.lenOut)} mm` : "Waiting for a board");
+    st.s2Jam ? "Blocked too long: check the lens" : st.s2 ? `Measuring ${st.exiting ? `PCB ${st.exiting.id}, ` : ""}${fmt1(st.measuringOut)} mm` : out ? `PCB ${out.id}: ${fmt1(out.lenOut)} mm` : "Waiting for a board");
   renderStatus();
   drawTrace();
 }
@@ -194,7 +237,8 @@ function tick(dt) {
   trace.speed.push([sim.t, mon.state().speed]);
   for (const k of ["s1", "s2", "speed"]) while (trace[k].length > 2 && trace[k][1][0] < sim.t - WINDOW) trace[k].shift();
   const st = mon.state();
-  if (sim.done() && !st.inside.length && !st.exiting) { running = false; finished = true; syncPause(); }
+  // Over once every board is loaded and either the belt is empty or the logic has accounted for every board.
+  if (sim.done() && (!sim.boards.length || (!st.inside.length && !st.exiting))) { running = false; finished = true; syncPause(); }
   render();
   return running;
 }

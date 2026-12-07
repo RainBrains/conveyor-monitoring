@@ -108,9 +108,40 @@ difference = length out − length in
 | **Unexpected board** | Beam 2 sees a board with nothing due | Orange flag: board from a previous jam, or a missed entry |
 | **Entry blocked** | Beam 1 blocked for more than 700 mm of travel | Orange flag: boards touching or a jam at the entry |
 | **Line stopped** | No encoder counts for 2 s | Grey status, not a fault |
+| **Running slow** | Speed under 80% of the set speed (3.0 m/min) for 3 s | Orange flag, with the time speed came back |
+| **Over time** | Time between the beams over the area's limit (timed chambers only, see below) | Orange flag naming the board |
+| **Encoder fault** | A sensor changes while the encoder count has not moved for 0.5 s | Orange flag; boards inside marked "not confirmed", matching paused |
+| **Sensor 2 blocked** | Beam 2 blocked longer than any board (700 mm of travel) | Orange flag; boards due there marked "not confirmed", not "did not exit" |
+| **Too long** | Sensor 1 measured more than 700 mm: usually two boards touching | Orange flag; PCB numbers after it are off by one |
 
 A board flagged "did not exit" is removed from the list, so the boards behind it
 still match correctly.
+
+### Timed chambers and pass-through chambers
+
+What the chamber does varies by area, so the time limit is a setting per area
+(`maxDwellS` in `src/monitor.js`):
+
+- **Pass-through** (inspection, marking): leave it empty. A slow belt raises
+  "Running slow" only; lengths and matching are unaffected because they are
+  measured in counts.
+- **Timed process** (wet process, curing, cleaning): set the longest time a
+  board may spend between the beams. Each board's time inside is
+  `time trailing edge clears beam 2 − time trailing edge clears beam 1`. At
+  3.0 m/min over 1280 mm that is 25.6 s. Any board over the limit is named.
+
+### Telling an encoder fault from a stop
+
+A stopped line and a dead encoder both show no counts. The difference: boards
+only cross a beam when the belt moves, so a sensor change with no counts means
+the belt is moving and the encoder is not counting. Until a board crosses a
+beam, a dead encoder looks like a stop.
+
+### What a beam sensor cannot see
+
+Two boards stacked on top of each other, or a board flipped upside down,
+measure the same length in and out. No rule here can catch them; that needs a
+thickness sensor or a camera.
 
 ## 7. Worked example: PCB 127120
 
