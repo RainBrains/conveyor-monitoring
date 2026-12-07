@@ -17,7 +17,7 @@ export const LAYOUT = {
 };
 
 const SPEED = 50;       // mm/s, 3.0 m/min
-const SPACING = 1100;   // belt travel between boards loaded at the entry
+const GAP = 100;        // mm from one board's trailing edge to the next board's leading edge at loading
 const HOLE_W = 4;       // mm, a drilled hole the beam can see through
 
 // Up to four boards per run; the third is PCB 127120.
@@ -29,19 +29,20 @@ const MIX = [
 ];
 
 // group: "board" for faults with one board, "line" for faults with the conveyor or its sensors.
+// Labels and notes live in i18n.js under scn.<key>.
 // monitor: settings for this run's chamber, passed to createMonitor.
 export const SCENARIOS = {
-  normal: { group: "board", label: "Normal cycle", note: "Four boards in, four boards out, all lengths agree." },
-  stuck: { group: "board", label: "Board does not exit", note: "PCB 127120 stops inside the chamber.", fault: { stuckAt: 1500 }, boards: 3 },
-  skew: { group: "board", label: "Size mismatch", note: "PCB 127120 turns on the rollers and leaves longer than it entered.", fault: { skewAt: 1300, deg: 6 } },
-  touch: { group: "board", label: "Boards touching", note: "PCB 127120 is loaded with no gap behind 127119, so sensor 1 sees one long board.", touch: 2 },
-  stop: { group: "line", label: "Line stop", note: "The belt stops with PCB 127120 inside, then restarts. No false alarm.", stop: { atTravel: 3200, forS: 16 } },
+  normal: { group: "board" },
+  stuck: { group: "board", fault: { stuckAt: 1500 }, boards: 3 },
+  skew: { group: "board", fault: { skewAt: 1300, deg: 6 } },
+  touch: { group: "board", touch: 2 },
+  stop: { group: "line", stop: { atTravel: 2300, forS: 16 } },
   slow: {
-    group: "line", label: "Speed drop", note: "The belt sags to 1.8 m/min for 40 s. This chamber is set as a timed process: 25.6 s between the beams, 28 s limit.",
+    group: "line",
     slow: { atTravel: 1800, forS: 40, to: 30 }, monitor: { maxDwellS: 28 },
   },
-  encoder: { group: "line", label: "Encoder fault", note: "The encoder stops sending pulses while the belt keeps running.", encoderDeadAt: 2350 },
-  blocked: { group: "line", label: "Sensor blocked", note: "Dust covers sensor 2's lens while PCB 127119 is passing it.", lensAt: 2800 },
+  encoder: { group: "line", encoderDeadAt: 2350 },
+  blocked: { group: "line", lensAt: 2300 },
 };
 
 export function createSim(key) {
@@ -67,9 +68,9 @@ export function createSim(key) {
     travel += d;
     if (!(sc.encoderDeadAt && travel >= sc.encoderDeadAt)) enc += d; // the encoder's own view of the belt
 
+    // Load the next board once the last one has moved on far enough to leave the gap (none when boards touch).
     const prev = boards.at(-1);
-    const due = spawned === sc.touch ? prev && prev.lead - prev.len >= MIX[spawned].len + 10 : travel >= spawned * SPACING;
-    if (spawned < total && due) {
+    if (spawned < total && (!prev || prev.lead - prev.len >= MIX[spawned].len + 10 + (spawned === sc.touch ? 0 : GAP))) {
       const m = MIX[spawned];
       boards.push({ ...m, id: DEFAULTS.firstId + spawned, lead: m.len + 10, ang: 0, stuck: false });
       spawned++;

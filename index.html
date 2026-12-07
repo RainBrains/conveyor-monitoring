@@ -7,14 +7,14 @@
   <meta name="description" content="Demo dashboard: two beam sensors and an encoder track every PCB through the chamber. Sample data.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sarabun:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='12' width='26' height='8' rx='4' fill='none' stroke='%23d1e4fa' stroke-width='2'/%3E%3C/svg%3E">
 </head>
 <body>
-  <div class="demo-bar" role="region" aria-label="Demo controls">
+  <div class="demo-bar" role="region" aria-label="Demo controls" data-i18n-aria="demo.region">
     <div class="demo-inner">
-      <p class="demo-tag"><strong>Demo</strong> Sample data, no sensors connected</p>
+      <p class="demo-tag" data-i18n-html="demo.tag"><strong>Demo</strong> Sample data, no sensors connected</p>
       <div class="scenarios" id="scenarios"></div>
       <div class="demo-actions">
         <button class="bar-btn icon" id="pause" type="button" aria-label="Pause">
@@ -22,10 +22,10 @@
         </button>
         <button class="bar-btn" id="replay" type="button">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v2.6h2.6"/></svg>
-          Replay
+          <span data-i18n="demo.replay">Replay</span>
         </button>
-        <div class="speeds" role="group" aria-label="Playback speed" id="speeds">
-          <button class="spd-btn" type="button" data-s="1" title="Real time: the belt runs at 3 m/min">1×</button>
+        <div class="speeds" role="group" aria-label="Playback speed" data-i18n-aria="demo.speeds" id="speeds">
+          <button class="spd-btn" type="button" data-s="1" title="Real time: the belt runs at 3 m/min" data-i18n-title="demo.realtime">1×</button>
           <button class="spd-btn" type="button" data-s="2">2×</button>
           <button class="spd-btn" type="button" data-s="4">4×</button>
           <button class="spd-btn" type="button" data-s="8">8×</button>
@@ -37,32 +37,38 @@
   <main id="app">
     <header class="top">
       <div>
-        <h1>Conveyor monitoring</h1>
-        <p class="sub"><span>Line 3, Chamber A</span><span id="scenario-note"></span></p>
+        <h1 data-i18n="h1">Conveyor monitoring</h1>
+        <p class="sub"><span data-i18n="sub.line">Line 3, Chamber 1</span><span><span class="note-label" data-i18n="sub.scenario">Scenario:</span> <span id="scenario-note"></span></span></p>
       </div>
-      <span class="status" id="status" data-state="running">Running</span>
+      <div class="top-right">
+        <div class="lang" role="group" aria-label="Language" data-i18n-aria="lang" id="lang">
+          <button type="button" data-l="en" lang="en">EN</button>
+          <button type="button" data-l="th" lang="th">ไทย</button>
+        </div>
+        <span class="status" id="status" data-state="running">Running</span>
+      </div>
     </header>
 
-    <section class="alerts" id="alerts" aria-live="assertive" aria-label="Flags"></section>
+    <section class="alerts" id="alerts" aria-live="assertive" aria-label="Flags" data-i18n-aria="flags"></section>
 
     <section class="card scene-card" aria-labelledby="scene-title">
-      <h2 id="scene-title" class="visually-hidden">Chamber</h2>
+      <h2 id="scene-title" class="visually-hidden" data-i18n="scene.title">Chamber</h2>
       <div class="stage" data-hairline data-hairline-theme="dark" id="stage">
-        <svg viewBox="0 0 1000 332" role="img" aria-label="Isometric drawing of the conveyor: entry belt with sensor 1, glass chamber with six rollers and an encoder, exit belt with sensor 2"></svg>
+        <svg viewBox="0 0 1000 332" role="img" data-i18n-aria="scene.alt" aria-label="Isometric drawing of the conveyor: entry belt with sensor 1, glass chamber with six rollers and an encoder, exit belt with sensor 2"></svg>
       </div>
       <div class="readouts">
         <div class="readout" id="r-s1">
-          <h3>Sensor 1 <span>entry</span></h3>
+          <h3><span data-i18n="s1.name">Sensor 1</span> <span class="where" data-i18n="s1.where">entry</span></h3>
           <p class="big" data-k="state">Clear</p>
           <p class="small" data-k="line">Waiting for a board</p>
         </div>
         <div class="readout" id="r-enc">
-          <h3>Encoder <span>roller 3</span></h3>
+          <h3><span data-i18n="enc.name">Encoder</span> <span class="where" data-i18n="enc.where">roller 3</span></h3>
           <p class="big" data-k="state">0.00 m/min</p>
           <p class="small" data-k="line">0.0 mm/s</p>
         </div>
         <div class="readout" id="r-s2">
-          <h3>Sensor 2 <span>exit</span></h3>
+          <h3><span data-i18n="s2.name">Sensor 2</span> <span class="where" data-i18n="s2.where">exit</span></h3>
           <p class="big" data-k="state">Clear</p>
           <p class="small" data-k="line">Waiting for a board</p>
         </div>
@@ -72,32 +78,32 @@
 
     <section class="card" aria-labelledby="log-title">
       <div class="card-head">
-        <h2 id="log-title">Boards</h2>
-        <p class="hint">Length is measured along the belt. In and out must agree within ±3 mm.</p>
+        <h2 id="log-title" data-i18n="log.title">Boards</h2>
+        <p class="hint" data-i18n="log.hint">Length is measured along the belt. In and out must agree within ±3 mm.</p>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th scope="col">PCB no.</th><th scope="col">Entered</th><th scope="col" class="num">Length in</th><th scope="col">Exited</th><th scope="col" class="num">Length out</th><th scope="col" class="num">Difference</th><th scope="col" class="num">Time inside</th><th scope="col">Result</th></tr>
+            <tr><th scope="col" data-i18n="th.id">PCB no.</th><th scope="col" data-i18n="th.in">Entered</th><th scope="col" class="num" data-i18n="th.lenIn">Length in</th><th scope="col" data-i18n="th.out">Exited</th><th scope="col" class="num" data-i18n="th.lenOut">Length out</th><th scope="col" class="num" data-i18n="th.diff">Difference</th><th scope="col" class="num" data-i18n="th.dwell">Time inside</th><th scope="col" data-i18n="th.result">Result</th></tr>
           </thead>
-          <tbody id="log"><tr class="empty"><td colspan="8">Boards appear here once they have passed sensor 1.</td></tr></tbody>
+          <tbody id="log"></tbody>
         </table>
       </div>
     </section>
 
     <section class="card" aria-labelledby="sig-title">
       <div class="card-head">
-        <h2 id="sig-title">Signals</h2>
-        <p class="hint">Raw sensor bits over the last 60 s. The thin dips are drilled holes; the logic ignores any gap under 12 mm.</p>
+        <h2 id="sig-title" data-i18n="sig.title">Signals</h2>
+        <p class="hint" data-i18n="sig.hint">Raw sensor bits over the last 60 s. The thin dips are drilled holes; the logic ignores any gap under 12 mm.</p>
       </div>
       <div class="trace-box">
-        <div class="trace-labels" aria-hidden="true"><span>Sensor 1</span><span>Sensor 2</span><span>Speed</span></div>
-        <svg class="trace" id="trace" viewBox="0 0 1000 170" preserveAspectRatio="none" role="img" aria-label="Signal trace for sensor 1, sensor 2 and belt speed"></svg>
+        <div class="trace-labels" aria-hidden="true"><span data-i18n="s1.name">Sensor 1</span><span data-i18n="s2.name">Sensor 2</span><span data-i18n="sig.speed">Speed</span></div>
+        <svg class="trace" id="trace" viewBox="0 0 1000 170" preserveAspectRatio="none" role="img" data-i18n-aria="sig.alt" aria-label="Signal trace for sensor 1, sensor 2 and belt speed"></svg>
       </div>
     </section>
 
     <footer class="foot">
-      <p>How the measuring and matching work, and what to confirm before buying sensors: <a href="https://github.com/RainBrains/conveyor-monitoring/blob/main/docs/CONCEPT.md">concept and maths</a>.</p>
+      <p data-i18n-html="foot">How the measuring and matching work, and what to confirm before buying sensors: <a href="https://github.com/RainBrains/conveyor-monitoring/blob/main/docs/CONCEPT.md">concept and maths</a>.</p>
     </footer>
   </main>
 

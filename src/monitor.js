@@ -130,12 +130,12 @@ export function createMonitor(opts = {}) {
     }
 
     // A board whose leading edge never reached beam 2 within the window.
-    // With beam 2 jammed it may well have left: unconfirmed, not missing.
+    // If beam 2 was already blocked, a new leading edge could not be seen: unconfirmed, not missing.
     for (let i = queue.length - 1; i >= 0; i--) {
       const b = queue[i];
       if (count > b.due + winC) {
         queue.splice(i, 1);
-        b.status = s2.jam ? "unconfirmed" : "missing";
+        b.status = s2.on ? "unconfirmed" : "missing";
         b.overdueMm = mm(count - b.due);
         ev.push({ type: "missing", t, board: b });
       }

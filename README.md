@@ -7,10 +7,11 @@ sample data, using the same logic that will later read the real sensors.
 - `src/monitor.js`: the real logic. Takes `{ t, s1, s2, count }` readings and
   returns events (board entered, clean, did not exit, size mismatch, line
   stopped). Keep this when real sensors arrive.
-- `src/sim.js`: the sample data. A simulated belt with four boards per run and eight scenarios.
+- `src/sim.js`: the sample data. A simulated belt with four boards per run, loaded 100 mm apart, and eight scenarios.
   Delete once real readings arrive.
 - `src/scene.js`: the isometric conveyor drawing, on the Hairline kernel
   (`vendor/hairline`, MIT, by Lucas Marques, unchanged).
+- `src/i18n.js`: every piece of page text in English and Thai.
 - `src/app.js`: the page: demo bar, flags, readouts, board log, signal trace.
 - `docs/CONCEPT.md`: the measuring and matching maths, and what to confirm
   before buying sensors.
@@ -26,7 +27,7 @@ python3 -m http.server 8000
 
 Or deploy the folder as-is to Vercel or any static host.
 
-Open a scenario directly with `?scenario=normal`, `stuck`, `skew`, `touch`, `stop`, `slow`, `encoder` or `blocked`, and set the playback speed with `&speed=1`, `2`, `4` or `8` (1 is real time, 3 m/min).
+Open a scenario directly with `?scenario=normal`, `stuck`, `skew`, `touch`, `stop`, `slow`, `encoder` or `blocked`, and set the playback speed with `&speed=1`, `2`, `4` or `8` (1 is real time, 3 m/min). Add `&lang=th` for Thai; the EN / ไทย switch at the top right does the same.
 
 ## Tests
 

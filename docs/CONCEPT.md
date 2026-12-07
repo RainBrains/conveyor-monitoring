@@ -70,7 +70,8 @@ The logic only accepts a falling edge after the beam has stayed clear for
 ignored. The signal trace in the demo shows these small gaps on purpose.
 
 Choose this value larger than the biggest hole or slot on any product, and
-smaller than the smallest gap between two boards.
+smaller than the smallest gap between two boards. The demo loads boards 100 mm apart, so
+12 mm leaves a wide margin on both sides.
 
 ### Only length, not width
 
