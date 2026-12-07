@@ -2,7 +2,7 @@ import { createMonitor, DEFAULTS } from "./monitor.js";
 import { createSim, SCENARIOS, LAYOUT } from "./sim.js";
 import { createScene } from "./scene.js";
 
-const SCALE = 8;         // demo runs at 8× real time
+const SPEEDS = [1, 2, 4, 8]; // playback speed; 1 is real time
 const STEP = 0.002;      // s of sim time per signal sample: fine enough to see a 4 mm hole
 const WINDOW = 60;       // s of signal history in the trace
 const $ = (s) => document.querySelector(s);
@@ -13,8 +13,14 @@ const stage = $("#stage");
 const scene = createScene(stage.querySelector("svg"));
 HL.inject(document);
 
-let key = new URLSearchParams(location.search).get("scenario");
+const params = new URLSearchParams(location.search);
+let key = params.get("scenario");
 if (!SCENARIOS[key]) key = "normal";
+let scale = SPEEDS.includes(+params.get("speed")) ? +params.get("speed") : 8;
+const syncUrl = () => history.replaceState(null, "", `?scenario=${key}&speed=${scale}`);
+const syncSpeed = () => document.querySelectorAll("#speeds button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.s === scale)));
+document.querySelectorAll("#speeds button").forEach((b) => b.addEventListener("click", () => { scale = +b.dataset.s; syncSpeed(); syncUrl(); }));
+syncSpeed();
 let sim, mon, running, finished, base, rows, flags, lastMatch, trace, loop;
 
 // Scenario buttons
@@ -42,7 +48,7 @@ function syncPause() {
 
 function start(k) {
   key = k;
-  history.replaceState(null, "", "?scenario=" + k);
+  syncUrl();
   group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
   $("#scenario-note").textContent = `${SCENARIOS[k].label}. ${SCENARIOS[k].note}`;
   sim = createSim(k);
@@ -176,7 +182,7 @@ function drawTrace() {
 
 function tick(dt) {
   if (!running) return false;
-  let left = Math.min(dt, 0.05) * SCALE;
+  let left = Math.min(dt, 0.05) * scale;
   while (left > 1e-9) {
     const h = Math.min(STEP, left); left -= h;
     sim.step(h);

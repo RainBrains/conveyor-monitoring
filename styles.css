@@ -93,7 +93,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bar-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .bar-btn.icon { padding: 6px 8px; }
 .demo-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-.demo-scale { font: 500 12px/1 var(--mono); padding-left: 6px; }
+.speeds { display: flex; padding: 2px; margin-left: 6px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(26, 9, 4, 0.28); }
+.spd-btn { min-width: 36px; min-height: 28px; padding: 4px 8px; border: 0; border-radius: 999px; background: transparent; color: #1a0904; font: 500 12px/1 var(--mono); transition: background 200ms var(--ease), color 200ms var(--ease); }
+.spd-btn:hover { background: rgba(26, 9, 4, 0.12); }
+.spd-btn[aria-pressed="true"] { background: var(--canvas); color: var(--ember); }
+.spd-btn:focus-visible { outline-color: var(--canvas); }
 
 /* ---------- Page ---------- */
 main > * { min-width: 0; }

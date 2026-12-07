@@ -26,7 +26,7 @@ python3 -m http.server 8000
 
 Or deploy the folder as-is to Vercel or any static host.
 
-Open a scenario directly with `?scenario=normal`, `stuck`, `skew` or `stop`.
+Open a scenario directly with `?scenario=normal`, `stuck`, `skew` or `stop`, and set the playback speed with `&speed=1`, `2`, `4` or `8` (1 is real time, 3 m/min).
 
 ## Tests
 
