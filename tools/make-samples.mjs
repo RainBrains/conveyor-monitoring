@@ -1,8 +1,8 @@
-// Writes samples/<scenario>.jsonl: the simulator's signals as controller messages
+// Writes samples/normal.jsonl and samples/stuck.jsonl (the two offered as downloads): the simulator's signals as controller messages
 // in the format of docs/CONCEPT.md section 2.3 (one per edge, one heartbeat per 100 ms).
 // Run from the repo root: node tools/make-samples.mjs
 import { writeFileSync, mkdirSync } from "node:fs";
-import { createSim, SCENARIOS } from "../src/sim.js";
+import { createSim } from "../src/sim.js";
 
 const STEP = 0.002;      // s of simulated time per sample, fine enough to see a 4 mm hole
 const BEAT = 0.1;        // s between heartbeats
@@ -10,7 +10,7 @@ const EPOCH = 1765100000; // a fixed start time, so the files do not change betw
 const MAX_S = 200;
 
 mkdirSync("samples", { recursive: true });
-for (const key of Object.keys(SCENARIOS)) {
+for (const key of ["normal", "stuck"]) {
   const sim = createSim(key);
   const out = [];
   let seq = 0, s1 = false, s2 = false, nextBeat = 0, emptyFor = 0;

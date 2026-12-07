@@ -2,12 +2,12 @@
 // and prints what the logic decides. Use it on the sample logs, or on a log
 // recorded from your own controller.
 //
-//   node tools/replay.mjs samples/normal.jsonl
-//   node tools/replay.mjs samples/slow.jsonl --set maxDwellS=28
-//   node tools/replay.mjs my-controller.jsonl --set mmPerCount=0.0785 --set sensorGapMm=1310
+// Keep it in the same folder as monitor.js:
+//   node replay.mjs normal.jsonl
+//   node replay.mjs my-controller.jsonl --set mmPerCount=0.0785 --set sensorGapMm=1310
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { createMonitor, DEFAULTS } from "../src/monitor.js";
+import { createMonitor, DEFAULTS } from "./monitor.js";
 
 // Returns the monitor's events, plus warnings for lines that are not valid messages or lost messages (seq gaps).
 export function replay(text, settings = {}) {
@@ -45,7 +45,7 @@ const fmt = (e) => {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [file, ...rest] = process.argv.slice(2);
-  if (!file) { console.error("usage: node tools/replay.mjs <log.jsonl> [--set name=value ...]"); process.exit(1); }
+  if (!file) { console.error("usage: node replay.mjs <log.jsonl> [--set name=value ...]"); process.exit(1); }
   const settings = {};
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] !== "--set") continue;

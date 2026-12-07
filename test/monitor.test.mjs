@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createMonitor, DEFAULTS } from "../src/monitor.js";
-import { replay } from "../tools/replay.mjs";
+import { replay } from "../src/replay.mjs";
 
 const S1 = 720, S2 = S1 + DEFAULTS.sensorGapMm;
 

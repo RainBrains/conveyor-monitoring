@@ -34,14 +34,14 @@ Open a scenario directly with `?scenario=normal`, `stuck`, `skew`, `touch`, `sto
 
 ## Sample logs and replay
 
-`samples/*.jsonl` are the simulator's signals as controller messages (format in
-`docs/CONCEPT.md`, section 2.3), one file per scenario. Regenerate them with
-`node tools/make-samples.mjs`. Run any log, or one recorded from a real
+`samples/normal.jsonl` and `samples/stuck.jsonl` are the simulator's signals as
+controller messages (format in `docs/CONCEPT.md`, section 2.3). Regenerate them
+with `node tools/make-samples.mjs`. Run a log, or one recorded from a real
 controller, through the logic:
 
 ```
-node tools/replay.mjs samples/normal.jsonl
-node tools/replay.mjs samples/slow.jsonl --set maxDwellS=28
+node src/replay.mjs samples/normal.jsonl
+node src/replay.mjs my-controller.jsonl --set mmPerCount=0.0785
 ```
 
 ## Tests
