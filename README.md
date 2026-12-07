@@ -13,9 +13,9 @@ sample data, using the same logic that will later read the real sensors.
   (`vendor/hairline`, MIT, by Lucas Marques, unchanged).
 - `src/i18n.js`: every piece of page text in English and Thai.
 - `src/app.js`: the page: demo bar, flags, readouts, board log, signal trace.
-- `docs/CONCEPT.md`: the hardware and logic guide: parts, placement, wiring,
-  controller firmware, the maths, settings, calibration, commissioning tests
-  and safety. The site's "Hardware and logic" tab (`#hardware`) shows this
+- `docs/CONCEPT.md`: hardware and logic notes: what the software needs from
+  the hardware, application-specific considerations, example parts, the
+  logic, settings, calibration, commissioning scenarios and open questions. The site's "Hardware and logic" tab (`#hardware`) shows this
   same file.
 - `vendor/marked`: markdown renderer for that tab (MIT, v15.0.12; only the source-map comment removed).
 
