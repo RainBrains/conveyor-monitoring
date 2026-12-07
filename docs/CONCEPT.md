@@ -1,146 +1,208 @@
 # Conveyor monitoring: hardware and logic notes
 
-A starting point for the hardware side, not a specification. Sensor choice,
-controller, mounting and wiring are yours to decide. What is fixed is what the
-software needs to receive (section 2); everything else here is context,
-assumptions and suggestions to accept or replace.
+This page is a starting point, not a specification. You choose the sensors,
+controller, mounting and wiring. Only the I/O interface in section 2 is fixed.
+The rest of this page is background and suggestions.
 
-**Status:** the dashboard is a demo on simulated data. The logic that will run
-on real data (`src/monitor.js`) is written and tested against simulated
-signals. Numbers marked *demo value* are placeholders until the real line is
-measured (section 12).
+**Status:** the dashboard is a demo with simulated data. The logic for real
+data (`src/monitor.js`) is written and has unit tests against simulated
+signals. Values marked <span class="tag">demo value</span> are placeholders.
+Replace them after you measure the real line (section 12).
 
-## 1. What the system does
+## 0. Terms
 
-Per chamber: a presence sensor at the entry, one at the exit, and an encoder
-for conveyor travel. The software numbers each board as it enters, measures its
-length in travel, expects it at the exit after a known distance, and checks the
-same length came out. Anything else raises a flag: a board that did not come
-out, came out a different size or stayed too long, or a sensor or encoder that
-stopped working.
+These names mean the same thing everywhere on this page.
 
-## 2. What the software needs from the hardware
+| Term | Meaning |
+| --- | --- |
+| `S1` | Presence sensor at the chamber entry. Digital input, 1 = board present |
+| `S2` | Presence sensor at the chamber exit. Digital input, 1 = board present |
+| `ENC` | Incremental encoder on the conveyor. Gives the count |
+| count | Total `ENC` pulses since start. Converts to mm of conveyor travel |
+| edge | A change of `S1` or `S2`. Rising edge 0 → 1 = leading edge of a board. Falling edge 1 → 0 = trailing edge |
+| board | One bare PCB panel. Each board gets an ID, for example PCB 127120 |
+| travel | Conveyor movement in mm, calculated from the count |
+| window | The allowed difference between expected and actual arrival at `S2`, in mm of travel |
+| <span class="tag">demo value</span> | A placeholder value. Measure the real value on the line |
 
-This is the interface. If the hardware can deliver it, the logic works
-unchanged.
+## 1. Overview
 
-| Input | What it is | Requirement |
+Each chamber has `S1`, `S2` and `ENC`. The software works like this:
+
+1. `S1` sees a board enter. The software gives the board the next ID and
+   measures its length in travel.
+2. The software calculates where `S2` should see the same board.
+3. `S2` sees the board exit. The software measures the length again and
+   compares it with the entry length.
+
+The result is clean, or a flag. Flags cover these cases: the board did not
+exit, the board exited with a different length, the board stayed longer than
+the time limit, a sensor is blocked, or `ENC` stopped counting.
+
+## 2. I/O interface
+
+If the hardware delivers this interface, the logic works without changes.
+
+### 2.1 Signals
+
+| Tag | Type | Required behaviour |
 | --- | --- | --- |
-| S1, S2 | Board present at entry / exit | One bit each; 1 = board present |
-| Count | Conveyor travel | Monotonic count while running forward, convertible to mm by one constant |
-| Count at each S1 / S2 edge | Position of the board edge | The count at the moment the sensor changed, not at the next poll |
-| Heartbeat | Count with no edge | Often enough to see speed and stops; 100 ms works for the demo logic |
+| `S1` | Digital input | 1 = board present at entry |
+| `S2` | Digital input | 1 = board present at exit |
+| `ENC` | Pulse input, A/B quadrature | Count increases monotonically while the conveyor runs forward. One constant converts counts to mm |
+| Edge count | Captured value | The count at the moment of each `S1` / `S2` edge. Capture it on the edge (latch, interrupt). Do not read it on the next poll |
+| Heartbeat | Periodic value | The count with no edge, so the software can calculate speed and detect a stop. A 100 ms period works with the demo logic |
 
-### Accuracy budget
+### 2.2 Timing and accuracy budget
 
-In and out lengths must agree within ±3 mm (*demo value*). Each length is two
-edges, so what matters is any lag between a sensor edge and the count recorded
-for it that differs between edges:
+The length tolerance is ±3 mm <span class="tag">demo value</span>. Each length
+uses two edges. Any latency between an edge and its captured count adds an
+error to that edge:
 
 ```
-edge error = belt speed × uncompensated lag
+edge error = conveyor speed × capture latency
+
 10 ms polling at 3 m/min (50 mm/s):    up to 0.5 mm per edge
 10 ms polling at 10 m/min (167 mm/s):  up to 1.7 mm per edge, 3.3 mm per board
 ```
 
-Latching the count on the edge (counter capture, interrupt) makes this one
-count. A fixed sensor response time is the same on both edges and cancels out
-of the length.
+At 10 m/min, polling error is larger than the tolerance. Hardware capture or an
+ISR reduces the error to 1 count (0.157 mm). A fixed sensor response time is
+the same on both edges, so it does not change the length. Jitter in the
+response time does change it.
 
-### Message shape (suggested)
+### 2.3 Message format (suggested)
+
+The controller sends one JSON payload per edge, and one per heartbeat.
 
 ```json
-{ "line": "L3-C1", "seq": 1042, "t": 1765100000.123, "type": "edge", "sensor": 1, "state": 1, "count": 40000 }
+{
+  "line": "L3-C1",
+  "seq": 1042,
+  "t": 1765100000.123,
+  "type": "edge",
+  "sensor": 1,
+  "state": 1,
+  "count": 40000
+}
+```
+
+```json
 { "line": "L3-C1", "seq": 1043, "t": 1765100000.200, "type": "beat", "count": 40490 }
 ```
 
-`seq` lets the receiver detect a lost message. Any transport works: each
-message becomes one `monitor.update({ t, s1, s2, count })` call. If the count
-can wrap or be reset, say how, so the receiver can handle it.
+| Field | Meaning |
+| --- | --- |
+| `line` | Chamber ID |
+| `seq` | Sequence number. Increases by 1 for each message. A gap means a lost message |
+| `t` | Controller timestamp in seconds |
+| `type` | `edge` or `beat` (heartbeat) |
+| `sensor`, `state` | Which sensor changed (1 or 2), and its new state |
+| `count` | Count captured at the edge, or at the heartbeat |
 
-## 3. Suggested architecture
+Any transport works. With MQTT, a suggestion: one topic per chamber, for
+example `conveyor/L3-C1/io`, with QoS 1. The monitor service converts each
+message into one `monitor.update({ t, s1, s2, count })` call. If the count can
+roll over or reset, document when and how.
 
-```
-  S1, S2, encoder ──► controller ──► broker ──► monitor service ──► dashboard
-                      (PLC / MCU)    (LAN)      (runs monitor.js,   (displays only)
-                                                 keeps the log)
-```
-
-The demo runs the logic in the browser only because there is no server yet.
-For live use it belongs on a server on the factory network, so the board log
-and flags do not depend on someone having the page open. The public Vercel
-demo would stay a demo.
-
-## 4. Things specific to this application
-
-### Thin boards with holes
-
-Bare boards are about 1.6 mm thick (thickness range to confirm) and full of
-drilled holes and routed slots.
-
-- A beam across the conveyor at board height is hard to keep on a 1.6 mm edge
-  with warp. Sensing through the board (vertical through-beam between rollers
-  or through the open centre of an edge-belt conveyor) avoids that. The
-  dashboard drawing shows a horizontal beam only because it reads better.
-- A through-board beam sees holes as brief gaps. The logic ignores any gap
-  shorter than 12 mm of travel (section 6.4), so the hardware does not need to
-  filter them, but the gap length must stay well below the spacing between
-  boards.
-- Where the beam crosses the board widthwise matters: it has to hit every
-  product, including the narrowest.
-
-### Encoder and slip
-
-The logic assumes the count follows the boards. An encoder on a driven shaft
-keeps counting if boards slip on the rollers; on a roller the boards ride on,
-or a measuring wheel, it follows them more closely. Some slip is expected,
-which is why the exit check uses a window (section 6.5) rather than an exact
-count.
-
-### Speeds and counts
+## 3. Architecture
 
 ```
-at 1000 P/R on a Ø50 mm roller: 0.157 mm per count
-3 m/min:  318 counts/s     10 m/min: 1,061 counts/s
-32-bit signed count lasts about 337 km of travel (about 78 days nonstop at 3 m/min)
+  S1, S2, ENC ──► controller ──► MQTT broker ──► monitor service ──► dashboard
+                  (PLC / MCU)    (factory LAN)   (runs monitor.js,   (display only)
+                                                  stores the log)
 ```
 
-### Monitoring only
+- The demo runs the logic in the browser because there is no server yet.
+- For live use, run the logic on a server on the factory LAN. Then the board
+  log and the flags do not depend on an open browser.
+- The public Vercel site stays a demo.
 
-This system only observes. It is not meant to be part of any safety or
-interlock circuit, and it does not stop the line.
+## 4. Design notes
+
+### 4.1 Sensing thin boards with holes
+
+Bare boards are about 1.6 mm thick (confirm the range). They have many drilled
+holes and routed slots.
+
+- **Beam direction.** A horizontal beam across the conveyor must hit a 1.6 mm
+  board edge. Board warp makes this unreliable. A vertical through-beam
+  through the board avoids this problem: between two rollers, or through the
+  open centre of an edge-belt conveyor. The dashboard drawing shows a
+  horizontal beam only because it is easier to see.
+- **Holes.** A vertical beam goes through holes, so the sensor gives short
+  false 0 pulses. The logic debounces by distance: it ignores any 0 shorter
+  than 12 mm of travel (section 6.4). The hardware does not need to filter
+  holes. The gap between two boards must be much longer than 12 mm.
+- **Position across the conveyor.** The beam must hit every product, including
+  the narrowest board.
+
+### 4.2 ENC placement and slip
+
+The logic assumes that `ENC` follows the boards.
+
+- On a driven shaft, `ENC` keeps counting when a board slips.
+- On an idler roller under the boards, or a measuring wheel, `ENC` follows the
+  boards more closely.
+- Some slip is normal. For this reason, the match at `S2` uses a window
+  (section 6.5), not an exact count.
+
+### 4.3 Count rates and rollover
+
+```
+ENC: 1000 PPR on a Ø50 mm roller → 0.157 mm per count (x1 decoding)
+
+3 m/min  → 318 counts/s
+10 m/min → 1,061 counts/s
+
+int32 count: rolls over after about 337 km of travel (about 78 days at 3 m/min)
+```
+
+Use a 64-bit count, or reset the count at a planned time and send that event
+to the monitor service. With x4 quadrature decoding, divide mm per count by 4
+and multiply the rates by 4.
+
+### 4.4 Monitoring only
+
+This system only reads signals. It is not part of any safety circuit or
+interlock, and it does not stop the line.
 
 ## 5. Example parts
 
-For orientation only. These are the parts the demo numbers were based on, not
-recommendations over what the site already stocks and supports.
+These are only for orientation. The demo values use these parts. Parts that
+the site already stocks and supports are a better choice.
 
-| Function | Demo assumption | Examples |
+| Function | Demo assumption | Example |
 | --- | --- | --- |
-| Presence sensing | Through-beam, small spot, ≤1 ms response | Keyence FS-N40 amplifier with FU-77 fiber pair (1.13 mm optical axis) |
-| Travel | Incremental A/B, 1000 P/R on a Ø50 mm roller | Omron E6B2-CWZ6C 1000 P/R (5 to 24 VDC, NPN open collector, 100 kHz) |
-| Controller | High-speed counter with capture or interrupt on two inputs, network | The site's standard PLC; or an ESP32 (hardware PCNT counter) for a quick pilot |
+| `S1`, `S2` | Through-beam, small spot, response ≤ 1 ms | Keyence FS-N40 amplifier with FU-77 fiber pair (1.13 mm optical axis) |
+| `ENC` | Incremental A/B, 1000 PPR, on a Ø50 mm roller | Omron E6B2-CWZ6C 1000 P/R (5 to 24 VDC, NPN open collector, 100 kHz) |
+| Controller | HSC with capture or interrupt on two inputs, Ethernet or Wi-Fi | The site's standard PLC. For a fast pilot: ESP32 (hardware PCNT counter) |
 
-## 6. The logic
+## 6. Logic
 
-### 6.1 Distance per count
+The logic is event-driven. Each message calls `monitor.update()` once.
+All positions are counts, not time.
+
+### 6.1 mm per count
 
 ```
-mm per count = π × roller diameter / pulses per revolution   (adjusted for any gear or pulley ratio)
-             = π × 50 / 1000 = 0.157 mm   (demo value)
+mm per count = π × roller diameter / PPR
+             = π × 50 / 1000 = 0.157 mm        (demo value)
 ```
 
-Everything is in counts, not time, so a slow or stopped belt does not change a
-measured length.
+Include any gear or pulley ratio between the roller and `ENC`. Because all
+positions are counts, a slow or stopped conveyor does not change a measured
+length.
 
 ### 6.2 Speed
 
 ```
-speed (mm/s)  = Δcount over the last 0.5 s × mm per count / 0.5
+speed (mm/s)  = Δcount in the last 0.5 s × mm per count / 0.5
 speed (m/min) = speed (mm/s) × 0.06
 ```
 
-No counts for 2 s = stopped. A stop is not a fault: every check is in travel.
+No count change for 2 s = line stopped. A stop is not a fault, because all
+checks use travel, not time.
 
 ### 6.3 Length at a sensor
 
@@ -148,118 +210,127 @@ No counts for 2 s = stopped. A stop is not a fault: every check is in travel.
 length (mm) = (count at falling edge − count at rising edge) × mm per count
 ```
 
-### 6.4 Holes
+### 6.4 Debounce for holes
 
-A falling edge only counts once the sensor has stayed clear for 12 mm of
-travel (*demo value*); shorter gaps are holes or slots.
+A falling edge is valid only after the sensor stays at 0 for 12 mm of travel
+<span class="tag">demo value</span>. A shorter 0 is a hole or a slot. The
+logic ignores it.
 
-### 6.5 Matching in to out
+### 6.5 Match at S2
+
+Each board that passes `S1` goes into a FIFO queue with its expected count
+at `S2`:
 
 ```
-expected count at S2 = count at S1 rising edge + sensor gap (1280 mm, demo value) / mm per count
+expected count at S2 = count at S1 rising edge + sensor gap / mm per count
+sensor gap = 1280 mm                             (demo value)
 ```
 
-The S2 leading edge is matched to the board inside whose expected count is
-nearest, within ±80 mm of travel. Its exit length is then compared with its
-entry length.
+At an `S2` rising edge, the logic selects the queued board with the nearest
+expected count, inside a window of ±80 mm. At the `S2` falling edge, it
+compares the exit length with the entry length.
 
 ### 6.6 Length only
 
-One sensor per end measures length along the direction of travel. Width would
-need another sensor across the conveyor.
+One sensor at each end measures length in the direction of travel. To measure
+width, add a sensor across the conveyor.
 
 ## 7. Results and flags
 
-| Result | Rule | Meaning |
+| Result | Condition | Meaning |
 | --- | --- | --- |
-| Clean | Matched inside the window, lengths within ±3 mm | Board went through |
-| Did not exit | Travel passed expected + 80 mm with no S2 edge for it | Still inside, or off the rollers |
-| Size mismatch | Matched, lengths differ by more than 3 mm | Skewed, broken or stacked |
-| Unexpected board | S2 edge with nothing due | Left over from a jam, or a missed entry |
-| Too long | S1 blocked for more than 700 mm | Two boards touching, or a jam |
-| Line stopped | No counts for 2 s | Status only, not a fault |
-| Running slow | Below 80% of set speed for 3 s | Flag, cleared when speed returns |
-| Over time | Time between sensors over the area's limit | Timed chambers only |
-| Encoder fault | Sensor edge after 0.5 s with no counts | Belt moving, encoder not counting; matching paused |
-| Sensor 2 blocked | S2 blocked longer than any board | Dirty or misaligned sensor |
-| Not confirmed | Board due while S2 was blocked, or tracking lost | Probably left; check by hand |
+| Clean | Match inside the window, and length difference ≤ 3 mm | The board passed |
+| Did not exit | Travel passed expected + 80 mm, and `S2` saw no edge for this board | The board is still inside, or fell off the rollers |
+| Size mismatch | Match, but length difference > 3 mm | The board turned, broke, or is stacked |
+| Unexpected board | `S2` rising edge with no board expected | A board left from a jam, or a missed entry |
+| Too long | `S1` = 1 for more than 700 mm of travel | Two boards touching, or a jam |
+| Line stopped | No count change for 2 s | Status only, not a fault |
+| Running slow | Speed < 80% of set speed for 3 s | Flag. Clears when the speed returns |
+| Over time | Time between `S1` and `S2` > the area limit | Only for timed chambers |
+| Encoder fault | An edge after 0.5 s with no count change | The conveyor moves but `ENC` does not count. Matching stops |
+| Sensor 2 blocked | `S2` = 1 for longer than any board | Dirty or misaligned sensor |
+| Not confirmed | A board was expected while `S2` was blocked, or tracking was lost | The board probably exited. Check by hand |
 
-- **Timed vs pass-through chambers:** the time limit is a setting per area.
-  Empty for pass-through; for a timed process, the longest allowed time between
-  the sensors (25.6 s at 3 m/min over 1280 mm in the demo).
-- **Encoder fault vs stop:** both show no counts; a sensor edge with no counts
-  means the belt is moving. Until a board crosses a sensor, a dead encoder
-  looks like a stop.
-- **Not detectable with presence sensors:** stacked or flipped boards. They
-  measure the same length in and out.
+- **Timed and pass-through chambers.** The time limit is a setting for each
+  area. For a pass-through chamber, leave it empty. For a timed process, set
+  the maximum time between `S1` and `S2`. In the demo this time is 25.6 s
+  (1280 mm at 3 m/min).
+- **Encoder fault or stop.** Both have no count change. An edge without a
+  count change means the conveyor is moving and `ENC` is not counting. Before
+  the next edge, a dead `ENC` looks like a stop.
+- **Not detectable.** Stacked or flipped boards have the same length at entry
+  and exit. Presence sensors cannot detect them.
 
-## 8. Settings
+## 8. Configuration
 
-In `DEFAULTS` at the top of `src/monitor.js`, one set per chamber.
+The constants are in `DEFAULTS` at the top of `src/monitor.js`. Each chamber
+has its own set.
 
-| Setting | Demo value | Meaning |
+| Constant | Demo value | Meaning |
 | --- | --- | --- |
 | `mmPerCount` | 0.157 | Travel per count |
-| `sensorGapMm` | 1280 | S1 to S2 along the board path |
-| `minGapMm` | 12 | Shortest clear stretch that ends a board |
-| `lengthTolMm` | 3 | Allowed in/out length difference |
-| `windowMm` | 80 | How early or late a board may reach S2 |
-| `maxBoardMm` | 700 | Longest stretch that is still one board |
-| `stopAfterS` | 2 | No counts for this long = stopped |
+| `sensorGapMm` | 1280 | `S1` to `S2` along the board path |
+| `minGapMm` | 12 | Debounce distance: shortest 0 that ends a board |
+| `lengthTolMm` | 3 | Maximum length difference, entry vs exit |
+| `windowMm` | 80 | Maximum early or late arrival at `S2` |
+| `maxBoardMm` | 700 | Longest `S1` = 1 stretch that is still one board |
+| `stopAfterS` | 2 | No count change for this time = stopped |
 | `setSpeedMmS` | 50 | Normal line speed (3 m/min) |
-| `slowRatio`, `slowAfterS` | 0.8, 3 | Slow = below this share of set speed for this long |
-| `encoderQuietS` | 0.5 | Sensor edge after this long without counts = encoder fault |
-| `maxDwellS` | empty | Time limit between sensors (timed chambers) |
-| `firstId` | 127118 | First board number, unless numbers come from the production system |
+| `slowRatio`, `slowAfterS` | 0.8, 3 | Slow = below this ratio of set speed for this time |
+| `encoderQuietS` | 0.5 | Edge after this time with no count change = encoder fault |
+| `maxDwellS` | empty | Time limit between `S1` and `S2`, for timed chambers |
+| `firstId` | 127118 | First board ID. Or take IDs from the production system |
 
 ## 9. Calibration
 
-Three values decide accuracy and are worth calibrating on the line:
+These three constants control the accuracy. Calibrate them on the line:
 
-- `mmPerCount`: from boards of known length; roller wear and slip drift it.
-- `sensorGapMm`: measured along the actual board path.
-- `windowMm`: from the spread of real arrival offsets at S2
-  (`count at S2 − expected count`), with margin.
-
-`minGapMm` follows from the longest hole or slot, and `lengthTolMm` from the
-repeatability seen during calibration.
-
-## 10. Scenarios to commission against
-
-Each demo scenario is a situation the real system should handle. How to stage
-them is your call.
-
-| Situation | Expected software response |
+| Constant | How |
 | --- | --- |
-| Boards of known length, normal running | All clean, lengths close to measured |
-| A board removed between S1 and S2 | Did not exit for that board; the following boards still match |
-| A board turned or damaged inside | Size mismatch |
+| `mmPerCount` | Run boards of known length. Roller wear and slip change this value over time |
+| `sensorGapMm` | Measure along the real board path |
+| `windowMm` | Record the arrival offsets at `S2` (`count at S2 − expected count`). Add a margin |
+
+`minGapMm` depends on the longest hole or slot. `lengthTolMm` depends on the
+repeatability that you see during calibration.
+
+## 10. Test cases
+
+Each demo scenario is a test case for the real system. You decide how to set
+up each test.
+
+| Test case | Expected result |
+| --- | --- |
+| Boards of known length, normal run | All clean. Lengths close to the measured lengths |
+| One board removed between `S1` and `S2` | Did not exit for that board. The next boards still match |
+| One board turned or damaged inside | Size mismatch |
 | Two boards loaded with no gap | Too long |
-| Normal stop with a board inside, then restart | No fault; longer time inside |
-| Speed reduced below 80% of set speed | Running slow, then cleared |
-| Encoder signal lost while running | Encoder fault at the next sensor edge |
-| S2 obstructed | Sensor 2 blocked; boards due marked not confirmed |
+| Normal stop with a board inside, then restart | No fault. Longer time inside |
+| Speed below 80% of set speed | Running slow, then cleared |
+| `ENC` signal lost during a run | Encoder fault at the next edge |
+| `S2` covered | Sensor 2 blocked. Expected boards are not confirmed |
 | Product with the most holes and slots | No extra boards |
 
 ## 11. Worked example: PCB 127120
 
 | Step | Count | Calculation |
 | --- | --- | --- |
-| S1 rising | 40,000 | |
-| S1 falling (held 12 mm) | 43,234 | `(43,234 − 40,000) × 0.157 = 508.0 mm` |
-| Expected at S2 | 48,149 | `40,000 + 1280 / 0.157` |
-| S2 rising | 48,150 | 1 count from expected, inside ±509 counts (±80 mm) |
-| S2 falling | 51,384 | `(51,384 − 48,150) × 0.157 = 508.0 mm`, difference 0.0 mm: clean |
+| `S1` rising edge | 40,000 | |
+| `S1` falling edge (after 12 mm debounce) | 43,234 | `(43,234 − 40,000) × 0.157 = 508.0 mm` |
+| Expected at `S2` | 48,149 | `40,000 + 1280 / 0.157` |
+| `S2` rising edge | 48,150 | 1 count from expected. Inside ±509 counts (±80 mm) |
+| `S2` falling edge | 51,384 | `(51,384 − 48,150) × 0.157 = 508.0 mm`. Difference 0.0 mm: clean |
 
 ## 12. Open questions
 
-- Conveyor type in each area (roller, edge belt, solid belt), and where
-  sensors can physically go.
-- Distance between the two sensing points, and the speed range.
-- Board length, width and thickness range; smallest gap between boards;
-  longest hole or slot along the direction of travel.
-- Pass-through or timed process per area, and its time limit.
-- Whether boards ever dwell inside on purpose (affects "did not exit").
-- Controller platform the site will support, and where the monitor service
-  would run.
-- Whether board numbers should come from the production system.
+- Conveyor type in each area: roller, edge belt or solid belt. Where can the
+  sensors go?
+- Distance between the two sensor positions. Speed range of the line.
+- Board length, width and thickness range. Smallest gap between boards.
+  Longest hole or slot in the direction of travel.
+- Is each chamber pass-through or a timed process? What is the time limit?
+- Do boards ever stop inside the chamber on purpose? This changes the "did
+  not exit" rule.
+- Which controller platform will the site support? Where will the monitor
+  service run?
+- Should board IDs come from the production system?
