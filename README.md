@@ -1,0 +1,35 @@
+# Conveyor monitoring (demo)
+
+A test dashboard for tracking bare PCBs through a chamber with two beam sensors
+and an encoder. **No sensors are connected yet:** everything runs on simulated
+sample data, using the same logic that will later read the real sensors.
+
+- `src/monitor.js`: the real logic. Takes `{ t, s1, s2, count }` readings and
+  returns events (board entered, clean, did not exit, size mismatch, line
+  stopped). Keep this when real sensors arrive.
+- `src/sim.js`: the sample data. A simulated belt with four boards per run.
+  Delete once real readings arrive.
+- `src/scene.js`: the isometric conveyor drawing, on the Hairline kernel
+  (`vendor/hairline`, MIT, by Lucas Marques, unchanged).
+- `src/app.js`: the page: demo bar, flags, readouts, board log, signal trace.
+- `docs/CONCEPT.md`: the measuring and matching maths, and what to confirm
+  before buying sensors.
+
+## Run it
+
+It is a static site with no build step. ES modules need a local server:
+
+```
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+Or deploy the folder as-is to Vercel or any static host.
+
+Open a scenario directly with `?scenario=normal`, `stuck`, `skew` or `stop`.
+
+## Tests
+
+```
+node --test
+```

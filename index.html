@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conveyor monitoring · demo</title>
+  <meta name="description" content="Demo dashboard: two beam sensors and an encoder track every PCB through the chamber. Sample data.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='12' width='26' height='8' rx='4' fill='none' stroke='%23d1e4fa' stroke-width='2'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="demo-bar" role="region" aria-label="Demo controls">
+    <div class="demo-inner">
+      <p class="demo-tag"><strong>Demo</strong> Sample data, no sensors connected</p>
+      <div class="scenarios" role="group" aria-label="Scenario" id="scenarios"></div>
+      <div class="demo-actions">
+        <button class="bar-btn icon" id="pause" type="button" aria-label="Pause">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg>
+        </button>
+        <button class="bar-btn" id="replay" type="button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v2.6h2.6"/></svg>
+          Replay
+        </button>
+        <span class="demo-scale">8× speed</span>
+      </div>
+    </div>
+  </div>
+
+  <main id="app">
+    <header class="top">
+      <div>
+        <h1>Conveyor monitoring</h1>
+        <p class="sub"><span>Line 3, Chamber A</span><span id="scenario-note"></span></p>
+      </div>
+      <span class="status" id="status" data-state="running">Running</span>
+    </header>
+
+    <section class="alerts" id="alerts" aria-live="assertive" aria-label="Flags"></section>
+
+    <section class="card scene-card" aria-labelledby="scene-title">
+      <h2 id="scene-title" class="visually-hidden">Chamber</h2>
+      <div class="stage" data-hairline data-hairline-theme="dark" id="stage">
+        <svg viewBox="0 0 1000 332" role="img" aria-label="Isometric drawing of the conveyor: entry belt with sensor 1, glass chamber with six rollers and an encoder, exit belt with sensor 2"></svg>
+      </div>
+      <div class="readouts">
+        <div class="readout" id="r-s1">
+          <h3>Sensor 1 <span>entry</span></h3>
+          <p class="big" data-k="state">Clear</p>
+          <p class="small" data-k="line">Waiting for a board</p>
+        </div>
+        <div class="readout" id="r-enc">
+          <h3>Encoder <span>roller 3</span></h3>
+          <p class="big" data-k="state">0.00 m/min</p>
+          <p class="small" data-k="line">0.0 mm/s</p>
+        </div>
+        <div class="readout" id="r-s2">
+          <h3>Sensor 2 <span>exit</span></h3>
+          <p class="big" data-k="state">Clear</p>
+          <p class="small" data-k="line">Waiting for a board</p>
+        </div>
+      </div>
+      <p class="last-match" id="last-match" aria-live="polite">No boards through yet.</p>
+    </section>
+
+    <section class="card" aria-labelledby="log-title">
+      <div class="card-head">
+        <h2 id="log-title">Boards</h2>
+        <p class="hint">Length is measured along the belt. In and out must agree within ±3 mm.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">PCB no.</th><th scope="col">Entered</th><th scope="col" class="num">Length in</th><th scope="col">Exited</th><th scope="col" class="num">Length out</th><th scope="col" class="num">Difference</th><th scope="col">Result</th></tr>
+          </thead>
+          <tbody id="log"><tr class="empty"><td colspan="7">Boards appear here once they have passed sensor 1.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="sig-title">
+      <div class="card-head">
+        <h2 id="sig-title">Signals</h2>
+        <p class="hint">Raw sensor bits over the last 60 s. The thin dips are drilled holes; the logic ignores any gap under 12 mm.</p>
+      </div>
+      <div class="trace-box">
+        <div class="trace-labels" aria-hidden="true"><span>Sensor 1</span><span>Sensor 2</span><span>Speed</span></div>
+        <svg class="trace" id="trace" viewBox="0 0 1000 170" preserveAspectRatio="none" role="img" aria-label="Signal trace for sensor 1, sensor 2 and belt speed"></svg>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <p>How the measuring and matching work, and what to confirm before buying sensors: <a href="https://github.com/RainBrains/conveyor-monitoring/blob/main/docs/CONCEPT.md">concept and maths</a>.</p>
+    </footer>
+  </main>
+
+  <script src="vendor/hairline/kernel.js"></script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
