@@ -389,6 +389,20 @@ function layoutLeaders() {
 }
 new ResizeObserver(layoutLeaders).observe($("#exhibit"));
 
+// Full screen: one button that toggles. Hidden where the browser has no full screen support (for example iPhone Safari).
+const fsBtn = $("#fullscreen");
+fsBtn.hidden = !document.fullscreenEnabled;
+function syncFullscreen() {
+  const on = !!document.fullscreenElement;
+  fsBtn.setAttribute("aria-pressed", String(on));
+  fsBtn.querySelector("span").dataset.i18n = on ? "demo.fsExit" : "demo.fs";
+  fsBtn.querySelector("span").textContent = t(on ? "demo.fsExit" : "demo.fs");
+}
+fsBtn.addEventListener("click", () => {
+  (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+});
+document.addEventListener("fullscreenchange", () => { syncFullscreen(); layoutLeaders(); });
+
 function syncExplain() {
   document.body.classList.toggle("no-explain", !explain);
   $("#explain").setAttribute("aria-pressed", String(explain));

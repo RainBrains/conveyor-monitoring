@@ -69,6 +69,7 @@ const STR = {
     "f.unexpected.b": "Sensor 2 saw a board that no board at sensor 1 accounts for.",
 
     "demo.explain": "Explain",
+    "demo.fs": "Full screen", "demo.fsExit": "Exit full screen",
     "demo.scenario": "Scenario",
     "pl.s1.t": "Measuring the size",
     "pl.s1.b": "One sensor shines a light beam down onto the belt. While a board blocks it, we measure how far the belt moves. That distance is the board's length.",
@@ -176,6 +177,7 @@ const STR = {
     "f.unexpected.b": "เซนเซอร์ 2 พบแผ่นที่ไม่ตรงกับแผ่นใดที่ผ่านเซนเซอร์ 1",
 
     "demo.explain": "คำอธิบาย",
+    "demo.fs": "เต็มจอ", "demo.fsExit": "ออกจากเต็มจอ",
     "demo.scenario": "สถานการณ์",
     "pl.s1.t": "การวัดขนาดแผ่น",
     "pl.s1.b": "เซนเซอร์หนึ่งตัวส่องลำแสงลงบนสายพาน ขณะที่แผ่นวงจรบังลำแสง ระบบจะวัดระยะที่สายพานเคลื่อนที่ ระยะนั้นคือความยาวของแผ่น",
