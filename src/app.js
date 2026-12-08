@@ -321,6 +321,48 @@ function placardView(st) {
     active: st.s2, warn: st.s2Jam || ["missing", "mismatch", "unconfirmed"].includes(lastOut?.status),
     pulseKey: lastOut ? lastOut.id + lastOut.status : null,
   };
+  // The back of each placard: the same numbers as a worked sum, in encoder clicks.
+  // A row is [label, number] or [sum] (a full-width line).
+  const PPR = 1000, D = 50, c = mmc.toFixed(3), n = whole;
+  const travelC = Math.round(DEFAULTS.sensorGapMm / mmc), winC = Math.round(DEFAULTS.windowMm / mmc);
+  const holes = t("mx.holes", { g: DEFAULTS.minGapMm });
+  if (st.s1) {
+    const k = st.count - st.riseIn;
+    s1.back = { rows: [[t("mx.blockedAt"), n(st.riseIn)], [t("mx.now"), n(st.count)],
+      [t("mx.eqClicks", { b: n(st.count), a: n(st.riseIn), n: n(k) })], [t("mx.eqSoFar", { n: n(k), c, v: fmt1(st.measuringIn) })]],
+      note: holes, ruler: { a: st.riseIn, b: st.count } };
+  } else if (lastIn) {
+    const { lead, trail } = lastIn.cin, k = trail - lead;
+    s1.back = { rows: [[t("mx.blockedAt"), n(lead)], [t("mx.openAt"), n(trail)],
+      [t("mx.eqClicks", { b: n(trail), a: n(lead), n: n(k) })], [t("mx.eqLen", { n: n(k), c, v: fmt1(lastIn.lenIn) })]],
+      note: holes, ruler: { a: lead, b: trail } };
+  } else s1.back = { rows: [], note: t("pl.s1.wait") };
+
+  const oneClick = [t("mx.oneClickEq", { d: D, p: n(PPR), m: c })];
+  enc.back = due
+    ? { rows: [oneClick, [t("mx.entered", { id: due.id }), n(due.cin.lead)],
+        [t("mx.dueEq", { a: n(due.cin.lead), n: n(travelC), due: n(due.due) })], [t("mx.now"), n(st.count)]],
+      note: t("mx.encNote", { mm: n(DEFAULTS.sensorGapMm), n: n(travelC) }), ruler: { a: due.cin.lead, b: due.due, marks: [st.count] } }
+    : { rows: [oneClick], note: t("mx.encNote", { mm: n(DEFAULTS.sensorGapMm), n: n(travelC) }) };
+
+  const ok = { w: n(winC), t: DEFAULTS.lengthTolMm };
+  if (st.exiting) {
+    const e = st.exiting, k = st.count - e.cout.lead;
+    s2.back = { rows: [[t("mx.due"), n(e.due)], [t("mx.arrived"), n(e.cout.lead)],
+      [t("mx.offEq", { n: n(Math.abs(e.cout.lead - e.due)), ...ok })], [t("mx.eqSoFar", { n: n(k), c, v: fmt1(st.measuringOut ?? 0) })]],
+      note: t("mx.r.measuring"), ruler: { a: e.cout.lead, b: st.count, marks: [e.due] } };
+  } else if (lastOut?.cout?.trail != null) {
+    const o = lastOut, k = o.cout.trail - o.cout.lead;
+    s2.back = { rows: [[t("mx.due"), n(o.due)], [t("mx.arrived"), n(o.cout.lead)],
+      [t("mx.offEq", { n: n(Math.abs(o.cout.lead - o.due)), ...ok })], [t("mx.lenOutEq", { n: n(k), c, v: fmt1(o.lenOut) })],
+      [t("mx.inOutEq", { a: fmt1(o.lenIn), b: fmt1(o.lenOut), d: signed(o.delta), ...ok })]],
+      note: t(`mx.r.${o.status}`), ruler: { a: o.cout.lead, b: o.cout.trail, marks: [o.due] } };
+  } else if (lastOut) {
+    const o = lastOut, late = st.count - o.due;
+    s2.back = { rows: [[t("mx.due"), n(o.due)], [t("mx.now"), n(st.count)], [t("mx.lateEq", { n: n(late), v: whole(late * mmc) })]],
+      note: t(`mx.r.${o.status}`), ruler: { a: o.due, marks: [st.count] } };
+  } else s2.back = { rows: [], note: t("pl.s2.wait") };
+
   return { s1, enc, s2 };
 }
 

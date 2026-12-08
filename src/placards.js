@@ -25,18 +25,21 @@ const outline = (P, front, x0, y0, x1, y1, z0, z1) => {
 // 1. A board passes the beam; a ruler on the belt grows while the beam is blocked.
 function measureMini(svg) {
   const K = 0.6, BEAM = 200;
-  const { P, front, g } = miniCam(svg, [[-120, -30, -10], [540, -30, -10], [-120, 190, -10], [540, 190, 40]], 0.27);
+  const { P, front, g } = miniCam(svg, [[-120, -30, -10], [540, -30, -10], [-120, 190, -10], [540, 190, 90]], 0.27);
   slab(g, P, front, -120, 0, 540, 160, -10, 0, 8);
-  slab(g, P, front, BEAM - 10, -34, BEAM + 10, -18, -10, 24, 4);
-  const beam = mk("path", { class: "nf lo dash", d: seg(P(BEAM, -18, 8), P(BEAM, 178, 8)) }, g);
+  const GZ = 90;
+  slab(g, P, front, BEAM - 8, -34, BEAM + 8, -18, -10, GZ, 4);
   const board = solid(g);
-  slab(g, P, front, BEAM - 10, 178, BEAM + 10, 194, -10, 24, 4);
+  const beam = mk("path", { class: "nf lo dash" }, g);
+  const gate = [slab(g, P, front, BEAM - 8, 178, BEAM + 8, 194, -10, GZ, 4), slab(g, P, front, BEAM - 8, -34, BEAM + 8, 194, GZ - 10, GZ, 4)];
   const ruler = mk("path", { class: "nf hi" }, g);
   return ({ measuring, mm, lastMm, blocked }) => {
     const len = (measuring ? Math.max(mm, lastMm || 508) : lastMm || 508) * K;
     const lead = measuring ? BEAM + mm * K : lastMm ? BEAM + lastMm * K + 12 : BEAM - 12;
     put(board, prism(P, front, ...rings(lead - len, 30, lead, 130, 6, 3), 0, 8));
+    beam.setAttribute("d", seg(P(BEAM, 80, GZ - 10), P(BEAM, 80, blocked ? 8 : 0)));
     beam.setAttribute("class", blocked ? "nf hi" : "nf lo dash");
+    gate.forEach((part) => part.sil.classList.toggle("hi", blocked));
     const r = measuring ? mm * K : lastMm ? lastMm * K : 0;
     ruler.setAttribute("d", r > 2 ? seg(P(BEAM, 150, 1), P(BEAM + r, 150, 1)) + seg(P(BEAM, 140, 1), P(BEAM, 160, 1)) + seg(P(BEAM + r, 140, 1), P(BEAM + r, 160, 1)) : "");
     ruler.setAttribute("class", measuring ? "nf hi" : "nf sil");
@@ -91,6 +94,34 @@ function compareMini(svg) {
   };
 }
 
+// The click ruler on the back of each placard: a strip of encoder clicks, the counted stretch
+// highlighted between its two ends, and small markers for other counts (expected arrival, now).
+function drawRuler(svg, r) {
+  if (!r) { svg.innerHTML = ""; return; }
+  const all = [r.a, r.b, ...(r.marks || [])].filter((v) => v != null);
+  const lo = Math.min(...all), hi = Math.max(...all), pad = Math.max((hi - lo) * 0.12, 50);
+  const X = (v) => (8 + ((v - lo + pad) / (hi - lo + 2 * pad)) * 284).toFixed(1);
+  let ticks = "";
+  for (let x = 8; x <= 292; x += 12) ticks += `M${x} 16V20`;
+  const span = r.b != null ? `M${X(r.a)} 18H${X(r.b)}M${X(r.a)} 12V24M${X(r.b)} 12V24` : `M${X(r.a)} 12V24`;
+  const marks = (r.marks || []).map((m) => `<path class="mark" d="M${X(m)} 9l-4 -6h8z"/>`).join("");
+  svg.innerHTML = `<path class="base" d="M8 18H292${ticks}"/><path class="span" d="${span}"/>${marks}`;
+}
+
+// Turn a placard over: a quarter turn out, swap faces, a quarter turn back in.
+function flip(node) {
+  const swap = () => {
+    const on = node.classList.toggle("flipped");
+    node.setAttribute("aria-pressed", String(on));
+    node.querySelector(".pl-front").setAttribute("aria-hidden", String(on));
+    node.querySelector(".pl-back").setAttribute("aria-hidden", String(!on));
+  };
+  if (reduced) return swap();
+  const inner = node.querySelector(".pl-inner");
+  Motion.animate(inner, { rotateY: [0, 90] }, { duration: 0.16, ease: [0.4, 0, 1, 1] })
+    .then(() => { swap(); return Motion.animate(inner, { rotateY: [-90, 0] }, { duration: 0.22, ease }); });
+}
+
 export function createPlacards(root) {
   const el = (p) => root.querySelector(`[data-p="${p}"]`);
   const draw = {
@@ -99,6 +130,10 @@ export function createPlacards(root) {
     s2: compareMini(el("s2").querySelector("svg")),
   };
   const last = {};
+  root.querySelectorAll(".placard").forEach((node) => {
+    node.addEventListener("click", () => flip(node));
+    node.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(node); } });
+  });
 
   // Each placard: lift a little while its part works, orange while its part has a fault, a short pulse on a new result.
   function mark(p, { active, warn, pulseKey }) {
@@ -121,6 +156,13 @@ export function createPlacards(root) {
       const second = node.querySelector(".pl-live2");
       if (second) second.textContent = v[p].live2 || "";
       mark(p, v[p]);
+      // Drawn every frame, so a placard flipped after a run has ended still shows the numbers.
+      if (v[p].back) {
+        const { rows, note, ruler } = v[p].back;
+        node.querySelector(".mx").innerHTML = rows.map((r) => (r.length === 1 ? `<p class="eq">${r[0]}</p>` : `<p class="row"><span>${r[0]}</span><b>${r[1]}</b></p>`)).join("");
+        node.querySelector(".mx-note").textContent = note || "";
+        drawRuler(node.querySelector(".ruler"), ruler);
+      }
     }
   }
 

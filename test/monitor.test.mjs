@@ -42,6 +42,10 @@ test("a normal board is measured in and out and matched clean", () => {
   assert.equal(b.id, 127118);
   assert.ok(Math.abs(b.lenIn - 508) < 0.5, `lenIn ${b.lenIn}`);
   assert.ok(Math.abs(b.delta) < 0.5);
+  // The placards show these counts as the sum behind each length.
+  assert.equal(b.lenIn, (b.cin.trail - b.cin.lead) * DEFAULTS.mmPerCount);
+  assert.equal(b.lenOut, (b.cout.trail - b.cout.lead) * DEFAULTS.mmPerCount);
+  assert.equal(b.due, b.cin.lead + Math.round(DEFAULTS.sensorGapMm / DEFAULTS.mmPerCount));
 });
 
 test("drilled holes do not split a board into two", () => {

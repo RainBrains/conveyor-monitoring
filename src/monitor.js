@@ -92,7 +92,8 @@ export function createMonitor(opts = {}) {
     if (e1 === "rise") ev.push({ type: "entering", t, id: nextId });
     if (s1.on && !s1.jam && count - s1.rise > maxC) { s1.jam = true; ev.push({ type: "entry-blocked", t, id: nextId }); }
     if (e1 === "fall") {
-      const b = { id: nextId++, lenIn: mm(s1.fallAt - s1.rise), due: s1.rise + travelC, tIn: t, status: "inside" };
+      // cin / cout keep the counts where the beam was blocked and opened again, so the length can be shown as a sum.
+      const b = { id: nextId++, lenIn: mm(s1.fallAt - s1.rise), cin: { lead: s1.rise, trail: s1.fallAt }, due: s1.rise + travelC, tIn: t, status: "inside" };
       if (b.lenIn > c.maxBoardMm) b.tooLong = true;
       queue.push(b);
       ev.push({ type: "entered", t, board: b });
@@ -107,7 +108,7 @@ export function createMonitor(opts = {}) {
         if (d <= winC && (best < 0 || d < Math.abs(count - queue[best].due))) best = i;
       });
       exiting = best < 0 ? null : queue.splice(best, 1)[0];
-      if (exiting) { exiting.status = "exiting"; ev.push({ type: "exiting", t, board: exiting }); }
+      if (exiting) { exiting.status = "exiting"; exiting.cout = { lead: count }; ev.push({ type: "exiting", t, board: exiting }); }
       else ev.push({ type: "unexpected", t });
     }
     // A board already measured as too long at the entry is allowed its own length at the exit.
@@ -121,6 +122,7 @@ export function createMonitor(opts = {}) {
     if (e2 === "fall" && exiting) {
       const b = exiting; exiting = null;
       b.lenOut = mm(s2.fallAt - s2.rise);
+      b.cout.trail = s2.fallAt;
       b.delta = b.lenOut - b.lenIn;
       b.tOut = t;
       b.dwellS = t - b.tIn;
@@ -145,6 +147,7 @@ export function createMonitor(opts = {}) {
 
   const state = () => ({
     s1: s1.on, s2: s2.on, speed, stopped, slow, encoderFault, s1Jam: s1.jam, s2Jam: s2.jam, count: lastCount ?? 0,
+    riseIn: s1.on ? s1.rise : null, riseOut: s2.on ? s2.rise : null,
     measuringIn: s1.on ? mm((lastCount ?? 0) - s1.rise) : null,
     measuringOut: s2.on ? mm((lastCount ?? 0) - s2.rise) : null,
     inside: queue.slice(), exiting,

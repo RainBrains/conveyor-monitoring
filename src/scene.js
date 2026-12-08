@@ -1,7 +1,7 @@
 // The conveyor, drawn as an isometric line drawing on the Hairline kernel
 // (vendor/hairline/kernel.js, loaded as a plain script that defines HL).
-// Paint order is back to front: far posts, belts, bed, rollers, beams, boards,
-// near posts, then the chamber's glass hood, which has no fill.
+// Paint order is back to front: far gate legs, belts, bed, rollers, boards,
+// beams, near gate legs and crossbars, then the chamber's glass hood, which has no fill.
 import { LAYOUT as L } from "./sim.js";
 
 const { Cam, fit, proj, facing, rings, rrect, prism, solid, put, mk, poly, seg, hull } = HL;
@@ -9,10 +9,10 @@ const { Cam, fit, proj, facing, rings, rrect, prism, solid, put, mk, poly, seg, 
 export function createScene(svg) {
   const C = Cam(16, 0.5, 0.345);
   const W = L.beltW;
-  fit(C, [[0, -110, -50], [L.exit[1], -110, -50], [0, W + 110, -50], [L.exit[1], W + 110, -50], [0, -110, 125], [L.exit[1], W + 110, 125]], 500, 166);
+  fit(C, [[0, -110, -50], [L.exit[1], -110, -50], [0, W + 110, -50], [L.exit[1], W + 110, -50], [0, -110, 130], [L.exit[1], W + 110, 130]], 500, 166);
   const P = proj(C), front = facing(C);
   const layer = () => mk("g", {}, svg);
-  const [gFar, gBelt, gBed, gRoll, gBeam, gBoard, gNear, gHood] = Array.from({ length: 8 }, layer);
+  const [gFar, gBelt, gBed, gRoll, gBoard, gBeam, gNear, gHood] = Array.from({ length: 8 }, layer);
 
   const slab = (g, x0, y0, x1, y1, z0, z1, r = 10, b = 4) => {
     const [ring, inner] = rings(x0, y0, x1, y1, r, b);
@@ -21,11 +21,13 @@ export function createScene(svg) {
     return s;
   };
 
-  // Sensor posts: emitter on the far side, receiver on the near side of each beam.
-  const posts = [L.s1X, L.s2X].map((x) => ({
-    far: slab(gFar, x - 18, -96, x + 18, -60, -16, 46, 8, 3),
-    near: slab(gNear, x - 18, W + 60, x + 18, W + 96, -16, 46, 8, 3),
-  }));
+  // Each sensor is one gate over the belt: two legs and a crossbar, one beam shining straight down.
+  const GATE_Z = 120;
+  const gates = [L.s1X, L.s2X].map((x) => [
+    slab(gFar, x - 12, -84, x + 12, -60, -16, GATE_Z, 6, 3),
+    slab(gNear, x - 12, W + 60, x + 12, W + 84, -16, GATE_Z, 6, 3),
+    slab(gNear, x - 12, -84, x + 12, W + 84, GATE_Z - 14, GATE_Z, 6, 3),
+  ]);
 
   // Belts in and out, with cross ticks that travel with the belt.
   const belts = [L.entry, L.exit].map(([a, b]) => {
@@ -51,7 +53,8 @@ export function createScene(svg) {
   });
 
   // Beams: a dim dashed line while clear, the bright stroke while blocked.
-  const beams = [L.s1X, L.s2X].map((x) => mk("path", { class: "nf lo dash", d: seg(P(x, -60, 6), P(x, W + 60, 6)) }, gBeam));
+  // Open: the beam reaches the belt (dim, dashed). Blocked: it stops on the board (bright, solid).
+  const beams = [L.s1X, L.s2X].map((x) => ({ x, path: mk("path", { class: "nf lo dash" }, gBeam) }));
 
   // Glass hood over the chamber: outline and crease only, so the boards show through.
   const [hr, hi] = rings(L.chamber[0] - 6, -48, L.chamber[1] + 6, W + 48, 22, 6);
@@ -81,9 +84,10 @@ export function createScene(svg) {
       r.dot.setAttribute("cy", q[1].toFixed(2));
     });
     [v.s1, v.s2].forEach((on, i) => {
-      beams[i].setAttribute("class", on ? "nf hi" : "nf lo dash");
-      posts[i].near.sil.classList.toggle("hi", on);
-      posts[i].far.sil.classList.toggle("hi", on);
+      const { x, path } = beams[i];
+      path.setAttribute("d", seg(P(x, W / 2, GATE_Z - 14), P(x, W / 2, on ? 9 : 0)));
+      path.setAttribute("class", on ? "nf hi" : "nf lo dash");
+      gates[i].forEach((part) => part.sil.classList.toggle("hi", on));
     });
 
     const seen = new Set();
@@ -103,7 +107,7 @@ export function createScene(svg) {
   }
 
   // Where each placard's leader line lands, in viewBox units: the near post tops and the encoder disc.
-  const anchors = () => ({ s1: P(L.s1X, W + 78, 46), enc: P(L.rollers[L.encoderRoller], W + 26, 8), s2: P(L.s2X, W + 78, 46) });
+  const anchors = () => ({ s1: P(L.s1X, W + 72, GATE_Z), enc: P(L.rollers[L.encoderRoller], W + 26, 8), s2: P(L.s2X, W + 72, GATE_Z) });
 
   return { draw, anchors };
 }
