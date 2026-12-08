@@ -144,7 +144,7 @@ export function createMonitor(opts = {}) {
   }
 
   const state = () => ({
-    s1: s1.on, s2: s2.on, speed, stopped, slow, encoderFault, s2Jam: s2.jam, count: lastCount ?? 0,
+    s1: s1.on, s2: s2.on, speed, stopped, slow, encoderFault, s1Jam: s1.jam, s2Jam: s2.jam, count: lastCount ?? 0,
     measuringIn: s1.on ? mm((lastCount ?? 0) - s1.rise) : null,
     measuringOut: s2.on ? mm((lastCount ?? 0) - s2.rise) : null,
     inside: queue.slice(), exiting,

@@ -1,6 +1,7 @@
 import { createMonitor, DEFAULTS } from "./monitor.js";
 import { createSim, SCENARIOS, LAYOUT } from "./sim.js";
 import { createScene } from "./scene.js";
+import { createPlacards } from "./placards.js";
 import { t, setLang, getLang, LANGS, applyStatic } from "./i18n.js";
 
 const SPEEDS = [1, 2, 4, 8]; // playback speed; 1 is real time
@@ -16,18 +17,20 @@ const FLAG_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.75a
 
 const stage = $("#stage");
 const scene = createScene(stage.querySelector("svg"));
+const placards = createPlacards($("#placards"));
 HL.inject(document);
 
 const params = new URLSearchParams(location.search);
 let key = params.get("scenario");
 if (!SCENARIOS[key]) key = "normal";
 let scale = SPEEDS.includes(+params.get("speed")) ? +params.get("speed") : 8;
+let explain = params.get("explain") !== "0";
 setLang(LANGS.includes(params.get("lang")) ? params.get("lang") : "en");
-const syncUrl = () => history.replaceState(null, "", `?scenario=${key}&speed=${scale}&lang=${getLang()}${location.hash}`);
+const syncUrl = () => history.replaceState(null, "", `?scenario=${key}&speed=${scale}&lang=${getLang()}${explain ? "" : "&explain=0"}${location.hash}`);
 const syncSpeed = () => document.querySelectorAll("#speeds button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.s === scale)));
 document.querySelectorAll("#speeds button").forEach((b) => b.addEventListener("click", () => { scale = +b.dataset.s; syncSpeed(); syncUrl(); }));
 syncSpeed();
-let sim, mon, running, finished, base, rows, flags, lastMatch, trace, loop, open;
+let sim, mon, running, finished, base, rows, flags, lastMatch, trace, loop, open, lastOut;
 
 // Scenario buttons, grouped; their text comes from the dictionary.
 const group = $("#scenarios");
@@ -130,7 +133,7 @@ function start(k) {
   sim = createSim(k);
   mon = createMonitor(SCENARIOS[k].monitor);
   running = true; finished = false; base = Date.now();
-  rows = new Map(); flags = []; lastMatch = null; open = {};
+  rows = new Map(); flags = []; lastMatch = null; open = {}; lastOut = null;
   trace = { s1: [[0, 0]], s2: [[0, 0]], speed: [] };
   renderLog(); renderFlags(); renderMatch();
   syncPause();
@@ -156,6 +159,7 @@ function settle(kind, k, vars, at) {
 
 function handle(e) {
   const b = e.board, c = mon.config;
+  if (["clean", "mismatch", "missing"].includes(e.type)) lastOut = b; // the exit placard shows the latest result
   switch (e.type) {
     case "entered":
       rows.set(b.id, b); renderRow(b, true); break;
@@ -277,7 +281,75 @@ function render() {
       : out ? t("rd.last", { id: out.id, n: fmt1(out.lenOut) }) : t("rd.waiting"));
   renderStatus();
   drawTrace();
+  if (explain) placards.update(placardView(st));
 }
+
+// What the three placards say right now, in plain words, from the same state the dashboard uses.
+function placardView(st) {
+  const mmc = mon.config.mmPerCount, round = (n) => Math.round(n).toLocaleString("en-US");
+  const lastIn = [...rows.values()].at(-1);
+  const nextId = lastIn ? lastIn.id + 1 : mon.config.firstId;
+  const s1 = {
+    mini: { measuring: st.s1, mm: st.measuringIn ?? 0, lastMm: lastIn?.lenIn, blocked: st.s1 },
+    live: st.s1Jam ? t("pl.s1.jam") : st.s1 ? t("pl.s1.measuring", { id: nextId, n: round(st.measuringIn) })
+      : lastIn ? t("pl.s1.last", { id: lastIn.id, n: round(lastIn.lenIn) }) : t("pl.s1.wait"),
+    active: st.s1, warn: st.s1Jam || (lastIn?.tooLong && lastIn.status === "inside"), pulseKey: lastIn?.id,
+  };
+  const inside = st.inside.length + (st.exiting ? 1 : 0);
+  const due = [...st.inside].sort((a, b) => a.due - b.due)[0];
+  const enc = {
+    mini: { belt: sim.travel, wheel: st.count * mmc },
+    live: st.encoderFault ? t("pl.enc.fault") : st.stopped ? t("pl.enc.stopped") : st.slow ? t("pl.enc.slow", { v: mmin(st.speed) })
+      : inside ? t("pl.enc.live", { v: mmin(st.speed), k: inside }) : t("pl.enc.speed", { v: mmin(st.speed) }),
+    // A board flagged as not exiting may still be physically inside, so never claim the chamber is empty then.
+    live2: st.encoderFault ? "" : due ? t("pl.enc.next", { id: due.id, n: round(Math.max(0, (due.due - st.count) * mmc)) })
+      : inside || lastOut?.status === "missing" ? "" : t("pl.enc.empty"),
+    active: st.speed > 1 && !st.encoderFault, warn: st.encoderFault || st.slow,
+  };
+  const b = st.exiting || lastOut;
+  const state = st.exiting ? "measuring" : lastOut?.status;
+  const s2 = {
+    mini: { lenIn: b?.lenIn, lenOut: st.exiting ? null : lastOut?.lenOut, measuringOut: st.exiting && st.s2 ? st.measuringOut : null, state },
+    live: st.s2Jam ? t("pl.s2.jam")
+      : st.exiting ? t("pl.s1.measuring", { id: st.exiting.id, n: round(st.measuringOut ?? 0) })
+      : !lastOut ? t("pl.s2.wait")
+      : lastOut.status === "missing" ? t("pl.s2.missing", { id: lastOut.id, n: round((st.count - lastOut.due) * mmc) })
+      : lastOut.status === "unconfirmed" ? t("pl.s2.unconfirmed", { id: lastOut.id })
+      : t(`pl.s2.${lastOut.status}`, { id: lastOut.id, a: round(lastOut.lenIn), b: round(lastOut.lenOut) }),
+    active: st.s2, warn: st.s2Jam || ["missing", "mismatch", "unconfirmed"].includes(lastOut?.status),
+    pulseKey: lastOut ? lastOut.id + lastOut.status : null,
+  };
+  return { s1, enc, s2 };
+}
+
+// Leader lines from each placard down to its part, and the numbered pins on the drawing.
+const anchors = scene.anchors();
+for (const [p, [x, y]] of Object.entries(anchors)) {
+  const pin = stage.querySelector(`[data-pin="${p}"]`);
+  pin.style.left = `${x / 10}%`;
+  pin.style.top = `${(y / 332) * 100}%`;
+}
+function layoutLeaders() {
+  const ex = $("#exhibit").getBoundingClientRect(), sv = stage.querySelector("svg").getBoundingClientRect(), k = sv.width / 1000;
+  let d = "";
+  for (const p of ["s1", "enc", "s2"]) {
+    const pr = $(`[data-p="${p}"]`).getBoundingClientRect();
+    const x0 = pr.left + pr.width / 2 - ex.left, y0 = pr.bottom - ex.top;
+    const ax = sv.left - ex.left + anchors[p][0] * k, ay = sv.top - ex.top + anchors[p][1] * k - 12;
+    const ym = y0 + 12;
+    d += `M${x0.toFixed(1)} ${y0.toFixed(1)}V${ym.toFixed(1)}H${ax.toFixed(1)}V${ay.toFixed(1)}`;
+  }
+  const svg = $("#leaders");
+  svg.setAttribute("viewBox", `0 0 ${ex.width.toFixed(1)} ${ex.height.toFixed(1)}`);
+  svg.innerHTML = `<path d="${d}"/>`;
+}
+new ResizeObserver(layoutLeaders).observe($("#exhibit"));
+
+function syncExplain() {
+  document.body.classList.toggle("no-explain", !explain);
+  $("#explain").setAttribute("aria-pressed", String(explain));
+}
+$("#explain").addEventListener("click", () => { explain = !explain; syncExplain(); syncUrl(); if (explain) { render(); layoutLeaders(); } });
 
 function drawTrace() {
   const svg = $("#trace"), now = sim.t, t0 = now - WINDOW;
@@ -322,4 +394,6 @@ function tick(dt) {
 start(key);
 relabel();
 route();
+syncExplain();
+placards.enter();
 loop = HL.register(document.querySelector("main"), tick);

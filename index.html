@@ -20,6 +20,10 @@
         <button class="bar-btn icon" id="pause" type="button" aria-label="Pause">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg>
         </button>
+        <button class="bar-btn" id="explain" type="button" aria-pressed="true">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="7" rx="1.5"/><path d="M8 9.5v4"/></svg>
+          <span data-i18n="demo.explain">Explain</span>
+        </button>
         <button class="bar-btn" id="replay" type="button">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5v2.6h2.6"/></svg>
           <span data-i18n="demo.replay">Replay</span>
@@ -58,8 +62,33 @@
 
     <section class="card scene-card" aria-labelledby="scene-title">
       <h2 id="scene-title" class="visually-hidden" data-i18n="scene.title">Chamber</h2>
-      <div class="stage" data-hairline data-hairline-theme="dark" id="stage">
-        <svg viewBox="0 0 1000 332" role="img" data-i18n-aria="scene.alt" aria-label="Isometric drawing of the conveyor: entry belt with sensor 1, glass chamber with six rollers and an encoder, exit belt with sensor 2"></svg>
+      <div class="exhibit" id="exhibit">
+        <div class="placards" id="placards">
+          <article class="placard" data-p="s1">
+            <div class="pl-head"><span class="pl-num" aria-hidden="true">1</span><h3 data-i18n="pl.s1.t"></h3></div>
+            <div class="mini" data-hairline data-hairline-theme="dark"><svg viewBox="0 0 200 90" aria-hidden="true"></svg></div>
+            <p class="pl-text" data-i18n="pl.s1.b"></p>
+            <p class="pl-live" aria-live="polite"></p>
+          </article>
+          <article class="placard" data-p="enc">
+            <div class="pl-head"><span class="pl-num" aria-hidden="true">2</span><h3 data-i18n="pl.enc.t"></h3></div>
+            <div class="mini" data-hairline data-hairline-theme="dark"><svg viewBox="0 0 200 90" aria-hidden="true"></svg></div>
+            <p class="pl-text" data-i18n="pl.enc.b"></p>
+            <p class="pl-live" aria-live="polite"></p>
+            <p class="pl-live2"></p>
+          </article>
+          <article class="placard" data-p="s2">
+            <div class="pl-head"><span class="pl-num" aria-hidden="true">3</span><h3 data-i18n="pl.s2.t"></h3></div>
+            <div class="mini" data-hairline data-hairline-theme="dark"><svg viewBox="0 0 200 90" aria-hidden="true"></svg></div>
+            <p class="pl-text" data-i18n="pl.s2.b"></p>
+            <p class="pl-live" aria-live="polite"></p>
+          </article>
+        </div>
+        <svg class="leaders" id="leaders" aria-hidden="true"></svg>
+        <div class="stage" data-hairline data-hairline-theme="dark" id="stage">
+          <svg viewBox="0 0 1000 332" role="img" data-i18n-aria="scene.alt" aria-label="Isometric drawing of the conveyor: entry belt with sensor 1, glass chamber with six rollers and an encoder, exit belt with sensor 2"></svg>
+          <span class="pin" data-pin="s1" aria-hidden="true">1</span><span class="pin" data-pin="enc" aria-hidden="true">2</span><span class="pin" data-pin="s2" aria-hidden="true">3</span>
+        </div>
       </div>
       <div class="readouts">
         <div class="readout" id="r-s1">
@@ -123,6 +152,7 @@
   </main>
 
   <script src="vendor/hairline/kernel.js"></script>
+  <script src="vendor/motion/motion.js"></script>
   <script type="module" src="src/app.js"></script>
 </body>
 </html>

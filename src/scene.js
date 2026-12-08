@@ -102,5 +102,8 @@ export function createScene(svg) {
     hoodSil.classList.toggle("warn", v.hoodWarn);
   }
 
-  return { draw };
+  // Where each placard's leader line lands, in viewBox units: the near post tops and the encoder disc.
+  const anchors = () => ({ s1: P(L.s1X, W + 78, 46), enc: P(L.rollers[L.encoderRoller], W + 26, 8), s2: P(L.s2X, W + 78, 46) });
+
+  return { draw, anchors };
 }
