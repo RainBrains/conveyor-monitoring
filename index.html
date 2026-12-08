@@ -15,7 +15,9 @@
   <div class="demo-bar" role="region" aria-label="Demo controls" data-i18n-aria="demo.region">
     <div class="demo-inner">
       <p class="demo-tag" data-i18n-html="demo.tag"><strong>Demo</strong> Sample data, no sensors connected</p>
-      <div class="scenarios" id="scenarios"></div>
+      <label class="scn-pick"><span data-i18n="demo.scenario">Scenario</span>
+        <select id="scenario" aria-label="Scenario" data-i18n-aria="demo.scenario"></select>
+      </label>
       <div class="demo-actions">
         <button class="bar-btn icon" id="pause" type="button" aria-label="Pause">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg>
@@ -58,7 +60,6 @@
     </header>
 
     <div class="panel" id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
-    <section class="alerts" id="alerts" aria-live="assertive" aria-label="Flags" data-i18n-aria="flags"></section>
 
     <section class="card scene-card" aria-labelledby="scene-title">
       <h2 id="scene-title" class="visually-hidden" data-i18n="scene.title">Chamber</h2>
@@ -110,6 +111,8 @@
       <p class="last-match" id="last-match" aria-live="polite">No boards through yet.</p>
     </section>
 
+    <section class="alerts" id="alerts" aria-live="assertive" aria-label="Flags" data-i18n-aria="flags"></section>
+
     <section class="card" aria-labelledby="log-title">
       <div class="card-head">
         <h2 id="log-title" data-i18n="log.title">Boards</h2>
@@ -118,7 +121,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th scope="col" data-i18n="th.id">PCB no.</th><th scope="col" data-i18n="th.in">Entered</th><th scope="col" class="num" data-i18n="th.lenIn">Length in</th><th scope="col" data-i18n="th.out">Exited</th><th scope="col" class="num" data-i18n="th.lenOut">Length out</th><th scope="col" class="num" data-i18n="th.diff">Difference</th><th scope="col" class="num" data-i18n="th.dwell">Time inside</th><th scope="col" data-i18n="th.result">Result</th></tr>
+            <tr><th scope="col" class="c-id" data-i18n="th.id">PCB no.</th><th scope="col" data-i18n="th.in">Entered</th><th scope="col" class="num" data-i18n="th.lenIn">Length in</th><th scope="col" data-i18n="th.out">Exited</th><th scope="col" class="num" data-i18n="th.lenOut">Length out</th><th scope="col" class="num" data-i18n="th.diff">Difference</th><th scope="col" class="num" data-i18n="th.dwell">Time inside</th><th scope="col" data-i18n="th.result">Result</th></tr>
           </thead>
           <tbody id="log"></tbody>
         </table>

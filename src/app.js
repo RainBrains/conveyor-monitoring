@@ -9,6 +9,8 @@ const STEP = 0.002;      // s of sim time per signal sample: fine enough to see 
 const WINDOW = 60;       // s of signal history in the trace
 const $ = (s) => document.querySelector(s);
 const fmt1 = (n) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// Board lengths always carry one decimal (508.0 mm); belt distances are whole millimetres (1,280 mm).
+const whole = (n) => Math.round(n).toLocaleString("en-US");
 const signed = (n) => `${n > 0 ? "+" : ""}${fmt1(n)}`;
 const mm = (n) => t("unit.mm", { n: fmt1(n) });
 const sec = (n) => t("unit.s", { n: fmt1(n) });
@@ -32,25 +34,25 @@ document.querySelectorAll("#speeds button").forEach((b) => b.addEventListener("c
 syncSpeed();
 let sim, mon, running, finished, base, rows, flags, lastMatch, trace, loop, open, lastOut;
 
-// Scenario buttons, grouped; their text comes from the dictionary.
-const group = $("#scenarios");
+// Scenario picker: one select, grouped into board faults and line faults; option text comes from the dictionary.
+const picker = $("#scenario");
 for (const g of ["board", "line"]) {
-  const box = document.createElement("div");
-  box.className = "scn-group"; box.setAttribute("role", "group"); box.dataset.i18nAria = `group.${g}`;
-  box.innerHTML = `<span class="scn-label" aria-hidden="true" data-i18n="group.${g}"></span>`;
+  const og = document.createElement("optgroup");
+  og.dataset.g = g;
   for (const k of Object.keys(SCENARIOS).filter((k) => SCENARIOS[k].group === g)) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "bar-btn"; b.dataset.k = k; b.dataset.i18n = `scn.${k}`;
-    b.addEventListener("click", () => start(k));
-    box.appendChild(b);
+    const o = document.createElement("option");
+    o.value = k; o.dataset.i18n = `scn.${k}`;
+    og.appendChild(o);
   }
-  group.appendChild(box);
+  picker.appendChild(og);
 }
+picker.addEventListener("change", () => start(picker.value));
 
 // Language: swap every string in place without restarting the run.
 document.querySelectorAll("#lang button").forEach((b) => b.addEventListener("click", () => { setLang(b.dataset.l); relabel(); syncUrl(); }));
 function relabel() {
   applyStatic();
+  picker.querySelectorAll("optgroup").forEach((og) => { og.label = t(`group.${og.dataset.g}`); });
   document.querySelectorAll("#lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.l === getLang())));
   $("#scenario-note").textContent = t(`scn.${key}.note`);
   syncPause();
@@ -128,7 +130,7 @@ function syncPause() {
 function start(k) {
   key = k;
   syncUrl();
-  group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
+  picker.value = k;
   $("#scenario-note").textContent = t(`scn.${k}.note`);
   sim = createSim(k);
   mon = createMonitor(SCENARIOS[k].monitor);
@@ -174,7 +176,7 @@ function handle(e) {
     case "missing":
       renderRow(b);
       if (b.status === "unconfirmed") raise("f.unconfirmed", { id: b.id }, [["f.unconfirmed.b", {}]], e.t);
-      else raise("f.missing", { id: b.id }, [["f.missing.b", { gap: fmt1(DEFAULTS.sensorGapMm), moved: fmt1(DEFAULTS.sensorGapMm + b.overdueMm) }]], e.t);
+      else raise("f.missing", { id: b.id }, [["f.missing.b", { gap: whole(DEFAULTS.sensorGapMm), moved: whole(DEFAULTS.sensorGapMm + b.overdueMm) }]], e.t);
       break;
     case "overtime":
       renderRow(b);
@@ -286,13 +288,13 @@ function render() {
 
 // What the three placards say right now, in plain words, from the same state the dashboard uses.
 function placardView(st) {
-  const mmc = mon.config.mmPerCount, round = (n) => Math.round(n).toLocaleString("en-US");
+  const mmc = mon.config.mmPerCount, round = whole;
   const lastIn = [...rows.values()].at(-1);
   const nextId = lastIn ? lastIn.id + 1 : mon.config.firstId;
   const s1 = {
     mini: { measuring: st.s1, mm: st.measuringIn ?? 0, lastMm: lastIn?.lenIn, blocked: st.s1 },
-    live: st.s1Jam ? t("pl.s1.jam") : st.s1 ? t("pl.s1.measuring", { id: nextId, n: round(st.measuringIn) })
-      : lastIn ? t("pl.s1.last", { id: lastIn.id, n: round(lastIn.lenIn) }) : t("pl.s1.wait"),
+    live: st.s1Jam ? t("pl.s1.jam") : st.s1 ? t("pl.s1.measuring", { id: nextId, n: fmt1(st.measuringIn) })
+      : lastIn ? t("pl.s1.last", { id: lastIn.id, n: fmt1(lastIn.lenIn) }) : t("pl.s1.wait"),
     active: st.s1, warn: st.s1Jam || (lastIn?.tooLong && lastIn.status === "inside"), pulseKey: lastIn?.id,
   };
   const inside = st.inside.length + (st.exiting ? 1 : 0);
@@ -311,11 +313,11 @@ function placardView(st) {
   const s2 = {
     mini: { lenIn: b?.lenIn, lenOut: st.exiting ? null : lastOut?.lenOut, measuringOut: st.exiting && st.s2 ? st.measuringOut : null, state },
     live: st.s2Jam ? t("pl.s2.jam")
-      : st.exiting ? t("pl.s1.measuring", { id: st.exiting.id, n: round(st.measuringOut ?? 0) })
+      : st.exiting ? t("pl.s1.measuring", { id: st.exiting.id, n: fmt1(st.measuringOut ?? 0) })
       : !lastOut ? t("pl.s2.wait")
       : lastOut.status === "missing" ? t("pl.s2.missing", { id: lastOut.id, n: round((st.count - lastOut.due) * mmc) })
       : lastOut.status === "unconfirmed" ? t("pl.s2.unconfirmed", { id: lastOut.id })
-      : t(`pl.s2.${lastOut.status}`, { id: lastOut.id, a: round(lastOut.lenIn), b: round(lastOut.lenOut) }),
+      : t(`pl.s2.${lastOut.status}`, { id: lastOut.id, a: fmt1(lastOut.lenIn), b: fmt1(lastOut.lenOut) }),
     active: st.s2, warn: st.s2Jam || ["missing", "mismatch", "unconfirmed"].includes(lastOut?.status),
     pulseKey: lastOut ? lastOut.id + lastOut.status : null,
   };
